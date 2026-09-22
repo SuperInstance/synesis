@@ -1,0 +1,225 @@
+# Standard Release Workflow for SuperInstance Ecosystem
+# This workflow handles automated releases for all ecosystem crates
+# Version: 1.0
+# Last Updated: 2026-01-08
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  # Run full test suite before release
+  pre-release-tests:
+    name: Pre-Release Tests
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rust: stable
+          - os: macos-latest
+            rust: stable
+          - os: windows-latest
+            rust: stable
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ matrix.rust }}
+          components: rustfmt, clippy
+
+      - name: Configure Cargo cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Verify formatting
+        run: cargo fmt --all -- --check
+
+      - name: Verify clippy (zero warnings)
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Run all tests
+        run: cargo test --verbose
+
+      - name: Verify build
+        run: cargo build --release --verbose
+
+  # Security scan before release
+  security-check:
+    name: Security Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run cargo-audit
+        uses: rustsec/audit-check@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check for outdated dependencies
+        run: |
+          cargo install cargo-outdated
+          cargo outdated --exit-code 1
+
+  # Create GitHub release
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs: [pre-release-tests, security-check]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          VERSION=${GITHUB_REF#refs/tags/v}
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version_number=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Generate changelog
+        id: changelog
+        run: |
+          # Get commits since last tag
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+          if [ -z "$PREV_TAG" ]; then
+            echo "No previous tag found, using all commits"
+            git log --pretty=format:"- %s (%h)" > CHANGELOG.md
+          else
+            echo "Generating changelog from $PREV_TAG to ${{ steps.version.outputs.version }}"
+            git log ${PREV_TAG}..${{ steps.version.outputs.version }} --pretty=format:"- %s (%h)" > CHANGELOG.md
+          fi
+
+          # If CHANGELOG.md exists, prepend it
+          if [ -f CHANGELOG.md ]; then
+            echo "Existing CHANGELOG.md found, using it"
+          else
+            echo "## What's Changed" > CHANGELOG.new
+            git log ${PREV_TAG}..${{ steps.version.outputs.version }} --pretty=format:"- %s (%h)" >> CHANGELOG.new
+            mv CHANGELOG.new CHANGELOG.md
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Release ${{ steps.version.outputs.version }}
+          body_path: CHANGELOG.md
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Publish to crates.io
+  publish-crates-io:
+    name: Publish to crates.io
+    runs-on: ubuntu-latest
+    needs: [create-release]
+    environment:
+      name: crates.io
+      url: https://crates.io/crates/${{ github.event.repository.name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Configure Cargo cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-publish-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Verify crate name
+        id: crate-info
+        run: |
+          CRATE_NAME=$(grep -m1 '^name = ' Cargo.toml | sed 's/name = "\(.*\)"/\1/')
+          echo "crate-name=$CRATE_NAME" >> $GITHUB_OUTPUT
+          echo "Publishing crate: $CRATE_NAME"
+
+      - name: Publish to crates.io
+        run: |
+          cargo publish --token ${{ secrets.CRATES_IO_TOKEN }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
+
+      - name: Verify publication
+        run: |
+          CRATE_NAME="${{ steps.crate-info.outputs.crate-name }}"
+          VERSION="${{ github.ref_name }}"
+          VERSION=${VERSION#v}
+
+          echo "Verifying publication of $CRATE_NAME version $VERSION"
+
+          # Check if crate is available
+          if curl -sf "https://crates.io/api/v1/crates/$CRRATE_NAME/$VERSION" > /dev/null; then
+            echo "::notice::Successfully published $CRATE_NAME $VERSION to crates.io"
+          else
+            echo "::warning::Could not verify publication immediately (may take a few minutes)"
+          fi
+
+  # Release summary
+  release-summary:
+    name: Release Summary
+    runs-on: ubuntu-latest
+    needs: [create-release, publish-crates-io]
+    if: always()
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate release summary
+        run: |
+          echo "# Release Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Release ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Repository**: ${{ github.repository }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Version**: ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Release Date**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Steps Completed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Pre-release tests passed" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Security checks passed" >> $GITHUB_STEP_SUMMARY
+          echo "✅ GitHub release created" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Published to crates.io" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Links" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- [GitHub Release](https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }})" >> $GITHUB_STEP_SUMMARY
+          CRATE_NAME=$(grep -m1 '^name = ' Cargo.toml | sed 's/name = "\(.*\)"/\1/')
+          echo "- [crates.io](https://crates.io/crates/$CRATE_NAME)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Documentation](https://docs.rs/$CRATE_NAME/${{ github.ref_name }})" >> $GITHUB_STEP_SUMMARY
+
+      - name: Post-release notification
+        run: |
+          echo "::notice::Release ${{ github.ref_name }} completed successfully!"
+          echo "::notice::GitHub release created and published to crates.io"

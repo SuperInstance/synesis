@@ -1,0 +1,15 @@
+target/
+**/target/
+Cargo.lock
+**/Cargo.lock
+node_modules/
+**/node_modules/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+*Zone.Identifier
+.env
+.env.*
+!.env.example

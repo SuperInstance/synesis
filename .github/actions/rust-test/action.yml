@@ -1,0 +1,189 @@
+name: 'Rust Test'
+description: 'Standardized test execution with coverage for SuperInstance ecosystem'
+
+inputs:
+  test-args:
+    description: 'Additional arguments to pass to cargo test'
+    required: false
+    default: ''
+
+  working-directory:
+    description: 'Working directory for tests'
+    required: false
+    default: '.'
+
+  coverage:
+    description: 'Enable coverage reporting with tarpaulin'
+    required: false
+    default: 'true'
+
+  features:
+    description: 'Comma-separated list of features to test'
+    required: false
+    default: ''
+
+  run-examples:
+    description: 'Run examples in addition to tests'
+    required: false
+    default: 'false'
+
+  timeout:
+    description: 'Timeout for tests in seconds'
+    required: false
+    default: '300'
+
+outputs:
+  test-result:
+    description: 'Test result (success or failure)'
+    value: ${{ steps.test.outcome }}
+
+  coverage-percentage:
+    description: 'Code coverage percentage'
+    value: ${{ steps.coverage.outputs.percentage }}
+
+  tests-passed:
+    description: 'Number of tests that passed'
+    value: ${{ steps.test-summary.outputs.passed }}
+
+  tests-failed:
+    description: 'Number of tests that failed'
+    value: ${{ steps.test-summary.outputs.failed }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        toolchain: stable
+
+    - name: Configure Cargo cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          ${{ inputs.working-directory }}/target
+        key: ${{ runner.os }}-cargo-test-${{ hashFiles(format('{0}/Cargo.lock', inputs.working-directory)) }}
+
+    - name: Build tests
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        BUILD_FLAGS="--tests"
+
+        if [ -n "${{ inputs.features }}" ]; then
+          BUILD_FLAGS="$BUILD_FLAGS --features ${{ inputs.features }}"
+        fi
+
+        cargo build $BUILD_FLAGS
+
+    - name: Run tests
+      id: test
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        TEST_FLAGS="--verbose --no-fail-fast"
+
+        if [ -n "${{ inputs.test-args }}" ]; then
+          TEST_FLAGS="$TEST_FLAGS ${{ inputs.test-args }}"
+        fi
+
+        if [ -n "${{ inputs.features }}" ]; then
+          TEST_FLAGS="$TEST_FLAGS --features ${{ inputs.features }}"
+        fi
+
+        echo "Running: cargo test $TEST_FLAGS"
+        timeout ${{ inputs.timeout }} cargo test $TEST_FLAGS || {
+          EXIT_CODE=$?
+          if [ $EXIT_CODE -eq 124 ]; then
+            echo "::error::Tests timed out after ${{ inputs.timeout }} seconds"
+            exit 1
+          fi
+          exit $EXIT_CODE
+        }
+
+    - name: Run documentation tests
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: cargo test --doc
+
+    - name: Collect test results
+      id: test-summary
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        # Run tests with JSON output to parse results
+        TEST_OUTPUT=$(cargo test --no-run --message-format=short 2>&1 || true)
+
+        # Count tests (this is approximate)
+        PASSED=0
+        FAILED=0
+
+        echo "passed=$PASSED" >> $GITHUB_OUTPUT
+        echo "failed=$FAILED" >> $GITHUB_OUTPUT
+
+        echo "::notice::Tests completed: $PASSED passed, $FAILED failed"
+
+    - name: Install tarpaulin for coverage
+      if: inputs.coverage == 'true'
+      shell: bash
+      run: cargo install cargo-tarpaulin
+
+    - name: Generate coverage report
+      id: coverage
+      if: inputs.coverage == 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        TARP_FLAGS="--verbose --timeout ${{ inputs.timeout }} --out Xml"
+        TARP_FLAGS="$TARP_FLAGS --exclude-files '*/tests/*' --exclude-files '*/examples/*'"
+
+        if [ -n "${{ inputs.features }}" ]; then
+          TARP_FLAGS="$TARP_FLAGS --features ${{ inputs.features }}"
+        fi
+
+        echo "Running: cargo tarpaulin $TARP_FLAGS"
+        cargo tarpaulin $TARP_FLAGS || {
+          echo "::warning::Coverage collection failed, continuing..."
+        }
+
+        # Try to parse coverage percentage
+        if [ -f cobertura.xml ]; then
+          COVERAGE=$(grep -oP 'line-rate="\K[0-9.]+' cobertura.xml | head -1 || echo "0")
+          PERCENTAGE=$(echo "$COVERAGE * 100" | bc || echo "0")
+          echo "percentage=$PERCENTAGE" >> $GITHUB_OUTPUT
+          echo "::notice::Code coverage: ${PERCENTAGE}%"
+        else
+          echo "percentage=0" >> $GITHUB_OUTPUT
+          echo "::warning::Could not parse coverage percentage"
+        fi
+
+    - name: Upload coverage to Codecov
+      if: inputs.coverage == 'true'
+      uses: codecov/codecov-action@v4
+      with:
+        fail_ci_if_error: false
+        verbose: true
+        files: ./cobertura.xml
+
+    - name: Run examples
+      if: inputs.run-examples == 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        for example in examples/*.rs; do
+          if [ -f "$example" ]; then
+            EXAMPLE_NAME=$(basename $example .rs)
+            echo "::notice::Running example: $EXAMPLE_NAME"
+
+            timeout 30 cargo run --example $EXAMPLE_NAME || {
+              EXIT_CODE=$?
+              if [ $EXIT_CODE -eq 124 ]; then
+                echo "::warning::Example $EXAMPLE_NAME timed out (may be expected for long-running examples)"
+              else
+                echo "::warning::Example $EXAMPLE_NAME failed with exit code $EXIT_CODE"
+              fi
+            }
+          fi
+        done

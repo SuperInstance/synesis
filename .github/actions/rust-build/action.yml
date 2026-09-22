@@ -1,0 +1,131 @@
+name: 'Rust Build'
+description: 'Standardized Rust build with caching for SuperInstance ecosystem'
+
+inputs:
+  rust-version:
+    description: 'Rust toolchain version to use'
+    required: false
+    default: 'stable'
+
+  features:
+    description: 'Comma-separated list of features to build'
+    required: false
+    default: ''
+
+  working-directory:
+    description: 'Working directory for the build'
+    required: false
+    default: '.'
+
+  target:
+    description: 'Target triple to build for'
+    required: false
+    default: ''
+
+  release:
+    description: 'Build in release mode'
+    required: false
+    default: 'false'
+
+  cache-key:
+    description: 'Additional cache key suffix'
+    required: false
+    default: ''
+
+outputs:
+  build-success:
+    description: 'Whether the build succeeded'
+    value: ${{ steps.build.outcome }}
+
+  cache-hit:
+    description: 'Whether the cache was hit'
+    value: ${{ steps.cache.outputs.cache-hit }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        toolchain: ${{ inputs.rust-version }}
+        components: rustfmt, clippy
+
+    - name: Configure Cargo registry cache
+      uses: actions/cache@v4
+      id: cache-registry
+      with:
+        path: ~/.cargo/registry
+        key: ${{ runner.os }}-cargo-registry-${{ inputs.cache-key }}${{ hashFiles(format('{0}/Cargo.lock', inputs.working-directory)) }}
+        restore-keys: |
+          ${{ runner.os }}-cargo-registry-${{ inputs.cache-key }}
+          ${{ runner.os }}-cargo-registry-
+
+    - name: Configure Cargo git cache
+      uses: actions/cache@v4
+      id: cache-git
+      with:
+        path: ~/.cargo/git
+        key: ${{ runner.os }}-cargo-git-${{ inputs.cache-key }}${{ hashFiles(format('{0}/Cargo.lock', inputs.working-directory)) }}
+        restore-keys: |
+          ${{ runner.os }}-cargo-git-${{ inputs.cache-key }}
+          ${{ runner.os }}-cargo-git-
+
+    - name: Configure Cargo build cache
+      uses: actions/cache@v4
+      id: cache-build
+      with:
+        path: ${{ inputs.working-directory }}/target
+        key: ${{ runner.os }}-build-${{ inputs.rust-version }}-${{ inputs.cache-key }}${{ hashFiles(format('{0}/Cargo.lock', inputs.working-directory)) }}
+        restore-keys: |
+          ${{ runner.os }}-build-${{ inputs.rust-version }}-${{ inputs.cache-key }}
+          ${{ runner.os }}-build-${{ inputs.rust-version }}-
+          ${{ runner.os }}-build-
+
+    - name: Set cache hit output
+      id: cache
+      shell: bash
+      run: |
+        if [ "${{ steps.cache-registry.outputs.cache-hit }}" == "true" ] || \
+           [ "${{ steps.cache-git.outputs.cache-hit }}" == "true" ] || \
+           [ "${{ steps.cache-build.outputs.cache-hit }}" == "true" ]; then
+          echo "cache-hit=true" >> $GITHUB_OUTPUT
+        else
+          echo "cache-hit=false" >> $GITHUB_OUTPUT
+        fi
+
+    - name: Check formatting
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: cargo fmt --all -- --check
+
+    - name: Run clippy
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        if [ -n "${{ inputs.features }}" ]; then
+          cargo clippy --all-targets --features "${{ inputs.features }}" -- -D warnings
+        else
+          cargo clippy --all-targets --all-features -- -D warnings
+        fi
+
+    - name: Build
+      id: build
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        BUILD_FLAGS="--verbose"
+
+        if [ "${{ inputs.release }}" == "true" ]; then
+          BUILD_FLAGS="$BUILD_FLAGS --release"
+        fi
+
+        if [ -n "${{ inputs.features }}" ]; then
+          BUILD_FLAGS="$BUILD_FLAGS --features ${{ inputs.features }}"
+        fi
+
+        if [ -n "${{ inputs.target }}" ]; then
+          BUILD_FLAGS="$BUILD_FLAGS --target ${{ inputs.target }}"
+        fi
+
+        echo "Running: cargo build $BUILD_FLAGS"
+        cargo build $BUILD_FLAGS

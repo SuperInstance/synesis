@@ -1,0 +1,153 @@
+# Standard Dependabot Configuration for SuperInstance Ecosystem
+# This configuration is used across all ecosystem crates
+# Version: 1.0
+# Last Updated: 2026-01-08
+
+version: 2
+updates:
+  # Rust/Cargo dependencies
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      # Check for updates every Monday at 9:00 UTC
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    open-pull-requests-limit: 10
+    groups:
+      # Group minor and patch updates together (low risk)
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+        exclude-patterns:
+          - "syn"  # Syn major updates often break proc-macros
+          - "quote"  # Often needs careful review
+        automerge-branch:
+          # Automerge these if CI passes
+          automerge: true
+          branch: "main"
+        # Labels for easy filtering
+        labels:
+          - "dependencies"
+          - "dependabot"
+          - "minor-update"
+          - "automerge"
+
+      # Group major updates separately (require manual review)
+      major-updates:
+        patterns:
+          - "*"
+        update-types:
+          - "major"
+        # Do NOT automerge major updates
+        labels:
+          - "dependencies"
+          - "dependabot"
+          - "major-update"
+          - "review-required"
+
+      # Development dependencies (can be auto-merged)
+      dev-dependencies:
+        patterns:
+          - "cargo-*"
+          - "*-test*"
+          - "*-mock*"
+          - "*-fixture*"
+        update-types:
+          - "minor"
+          - "patch"
+        automerge-branch:
+          automerge: true
+          branch: "main"
+        labels:
+          - "dependencies"
+          - "dependabot"
+          - "dev-dependencies"
+          - "automerge"
+
+    # Require CI to pass before automerging
+    automerge-branch:
+      # Only automerge if all status checks pass
+      require-status-checks: true
+      # Additional status checks required
+      required-status-checks:
+        - "CI"
+        - "Security Scan"
+
+    # Pull request settings
+    pull-request-branch-name:
+      separator: "-"
+    commit-message:
+      prefix: "deps"
+      prefix-development: "dev-deps"
+      include: "scope"
+
+    # Labels for all Dependabot PRs
+    labels:
+      - "dependencies"
+      - "dependabot"
+
+    # Milestone tracking (optional)
+    milestone: 4
+
+  # GitHub Actions dependencies
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    groups:
+      # Group all GitHub Actions updates
+      actions:
+        patterns:
+          - "*"
+        automerge-branch:
+          automerge: true
+          branch: "main"
+        labels:
+          - "dependencies"
+          - "dependabot"
+          - "github-actions"
+          - "automerge"
+
+    # Commit message for Actions updates
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+
+    # Labels for Actions PRs
+    labels:
+      - "dependencies"
+      - "dependabot"
+      - "github-actions"
+
+  # Docker dependencies (if applicable)
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    groups:
+      docker-base-images:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+        automerge-branch:
+          automerge: true
+          branch: "main"
+        labels:
+          - "dependencies"
+          - "dependabot"
+          - "docker"
+          - "automerge"
+    labels:
+      - "dependencies"
+      - "dependabot"
+      - "docker"

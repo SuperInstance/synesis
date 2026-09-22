@@ -1,0 +1,210 @@
+name: 'Security Scan'
+description: 'Security vulnerability scanning for SuperInstance ecosystem crates'
+
+inputs:
+  working-directory:
+    description: 'Working directory for security scans'
+    required: false
+    default: '.'
+
+  fail-on-vulnerabilities:
+    description: 'Fail the workflow if vulnerabilities are found'
+    required: false
+    default: 'true'
+
+  check-outdated:
+    description: 'Check for outdated dependencies'
+    required: false
+    default: 'true'
+
+  audit-advisories:
+    description: 'Check against RustSec advisory database'
+    required: false
+    default: 'true'
+
+  deny-licenses:
+    description: 'Check license compliance with cargo-deny'
+    required: false
+    default: 'false'
+
+outputs:
+  vulnerabilities-found:
+    description: 'Number of vulnerabilities found'
+    value: ${{ steps.audit.outputs.vulnerabilities }}
+
+  advisories-found:
+    description: 'Number of advisories found'
+    value: ${{ steps.audit.outputs.advisories }}
+
+  outdated-count:
+    description: 'Number of outdated dependencies'
+    value: ${{ steps.outdated.outputs.count }}
+
+  license-issues:
+    description: 'Number of license compliance issues'
+    value: ${{ steps.deny.outputs.issues }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+
+    - name: Configure Cargo cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cargo/registry
+        key: ${{ runner.os }}-cargo-security-${{ hashFiles(format('{0}/Cargo.lock', inputs.working-directory)) }}
+
+    - name: Install security tools
+      shell: bash
+      run: |
+        echo "::notice::Installing security scanning tools..."
+
+        # Install cargo-audit
+        if ! command -v cargo-audit &> /dev/null; then
+          cargo install cargo-audit
+        fi
+
+        # Install cargo-outdated if needed
+        if [ "${{ inputs.check-outdated }}" == "true" ]; then
+          if ! command -v cargo-outdated &> /dev/null; then
+            cargo install cargo-outdated
+          fi
+        fi
+
+        # Install cargo-deny if needed
+        if [ "${{ inputs.deny-licenses }}" == "true" ]; then
+          if ! command -v cargo-deny &> /dev/null; then
+            cargo install cargo-deny
+          fi
+        fi
+
+    - name: Run cargo-audit
+      id: audit
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        echo "::notice::Running cargo-audit to check for security vulnerabilities..."
+
+        if [ "${{ inputs.audit-advisories }}" == "true" ]; then
+          # Run audit and capture output
+          AUDIT_OUTPUT=$(cargo audit 2>&1 || true)
+          echo "$AUDIT_OUTPUT"
+
+          # Parse results
+          VULNERABILITIES=$(echo "$AUDIT_OUTPUT" | grep -oP '\d+(?= vulnerability)' || echo "0")
+          ADVISORIES=$(echo "$AUDIT_OUTPUT" | grep -oP '\d+(?= advisory)' || echo "0")
+
+          echo "vulnerabilities=$VULNERABILITIES" >> $GITHUB_OUTPUT
+          echo "advisories=$ADVISORIES" >> $GITHUB_OUTPUT
+
+          if [ "$VULNERABILITIES" -gt 0 ] || [ "$ADVISORIES" -gt 0 ]; then
+            echo "::warning::Found $VULNERABILITIES vulnerabilities and $ADVISORIES advisories"
+
+            if [ "${{ inputs.fail-on-vulnerabilities }}" == "true" ]; then
+              echo "::error::Failing due to security vulnerabilities"
+              exit 1
+            fi
+          else
+            echo "::notice::No security vulnerabilities found"
+          fi
+        else
+          echo "vulnerabilities=0" >> $GITHUB_OUTPUT
+          echo "advisories=0" >> $GITHUB_OUTPUT
+          echo "::notice::Skipping advisory check"
+        fi
+
+    - name: Run cargo-audit with RustSec check
+      uses: rustsec/audit-check@v1
+      if: inputs.audit-advisories == 'true'
+      with:
+        token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Check for outdated dependencies
+      id: outdated
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      if: inputs.check-outdated == 'true'
+      run: |
+        echo "::notice::Checking for outdated dependencies..."
+
+        OUTDATED_OUTPUT=$(cargo outdated --exit-code 1 2>&1 || true)
+        echo "$OUTDATED_OUTPUT"
+
+        # Count outdated packages
+        OUTDATED_COUNT=$(echo "$OUTDATED_OUTPUT" | grep -c "^Name" || echo "0")
+        echo "count=$OUTDATED_COUNT" >> $GITHUB_OUTPUT
+
+        if [ "$OUTDATED_COUNT" -gt 0 ]; then
+          echo "::warning::Found $OUTDATED_COUNT outdated dependencies"
+        else
+          echo "::notice::All dependencies are up to date"
+        fi
+
+    - name: Run cargo-deny for license compliance
+      id: deny
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      if: inputs.deny-licenses == 'true'
+      run: |
+        echo "::notice::Checking license compliance..."
+
+        # Create deny.toml if it doesn't exist
+        if [ ! -f deny.toml ]; then
+          cat > deny.toml << 'EOF'
+        [advisories]
+        db-path = "~/.cargo/advisory-db"
+        db-urls = ["https://github.com/rustsec/advisory-db"]
+        vulnerability = "deny"
+        unmaintained = "warn"
+        yanked = "warn"
+        notice = "warn"
+
+        [licenses]
+        allow = [
+            "MIT",
+            "Apache-2.0",
+            "Apache-2.0 WITH LLVM-exception",
+            "BSD-2-Clause",
+            "BSD-3-Clause",
+            "ISC",
+            "Unicode-DFS-2016"
+        ]
+        deny = [
+            "GPL-2.0",
+            "GPL-3.0",
+            "AGPL-3.0"
+        ]
+        copyleft = "warn"
+        EOF
+        fi
+
+        DENY_OUTPUT=$(cargo deny check 2>&1 || true)
+        echo "$DENY_OUTPUT"
+
+        # Check for errors
+        if echo "$DENY_OUTPUT" | grep -q "error"; then
+          ISSUES=$(echo "$DENY_OUTPUT" | grep -c "error" || echo "0")
+          echo "issues=$ISSUES" >> $GITHUB_OUTPUT
+          echo "::error::License compliance check found $ISSUES issues"
+          exit 1
+        else
+          echo "issues=0" >> $GITHUB_OUTPUT
+          echo "::notice::License compliance check passed"
+        fi
+
+    - name: Generate security summary
+      shell: bash
+      run: |
+        echo "# Security Scan Summary" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "## Vulnerability Scan" >> $GITHUB_STEP_SUMMARY
+        echo "- Vulnerabilities found: ${{ steps.audit.outputs.vulnerabilities }}" >> $GITHUB_STEP_SUMMARY
+        echo "- Advisories found: ${{ steps.audit.outputs.advisories }}" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "## Dependency Status" >> $GITHUB_STEP_SUMMARY
+        echo "- Outdated dependencies: ${{ steps.outdated.outputs.count }}" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "## License Compliance" >> $GITHUB_STEP_SUMMARY
+        echo "- Issues found: ${{ steps.deny.outputs.issues }}" >> $GITHUB_STEP_SUMMARY
