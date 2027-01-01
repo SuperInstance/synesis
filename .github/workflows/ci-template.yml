@@ -3,7 +3,7 @@
 # Version: 1.0
 # Last Updated: 2026-01-08
 
-name: CI
+name: CI Template
 
 on:
   push:
@@ -12,7 +12,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow_file }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
