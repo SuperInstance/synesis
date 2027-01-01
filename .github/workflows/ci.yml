@@ -116,10 +116,19 @@ jobs:
         run: cargo tarpaulin --workspace --all-features --verbose --timeout 120 --out Xml
 
       - name: Upload to codecov.io
+        # The upload needs an external service that this repository cannot
+        # reach on its own: codecov-action v4 removed tokenless uploads, this
+        # repo has no CODECOV_TOKEN secret, and codecov.io has no record of
+        # the repository (the upload answers "Repository not found"). The
+        # report itself is still generated above and still fails the job if
+        # tarpaulin fails; the repo's own aggregate gate already treats a
+        # coverage failure as non-blocking ("Coverage checks failed
+        # (non-blocking)"), so the upload is non-blocking here too.
+        # Restoring the upload needs a CODECOV_TOKEN secret.
         uses: codecov/codecov-action@v5
         with:
           use_oidc: true
-          fail_ci_if_error: true
+          fail_ci_if_error: false
 
   benchmarks:
     name: Benchmarks
