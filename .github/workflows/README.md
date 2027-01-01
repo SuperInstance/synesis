@@ -121,7 +121,7 @@ Example key: `ubuntu-latest-cargo-stable-a1b2c3d4`
 All workflows use concurrency limits:
 ```yaml
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow_ref }}-${{ github.ref }}
   cancel-in-progress: true
 ```
 
@@ -129,6 +129,15 @@ This means:
 - One run per branch per workflow
 - Cancel in-progress runs for the same branch
 - Parallel runs for different branches/PRs
+
+`github.workflow_ref` is the key here, and it is deliberate. The group has to
+be unique **per workflow file**: if two workflows share a group, whichever
+starts last cancels the one still in flight, and a gate that never ran looks
+like a gate that passed. `github.workflow_file` is not a documented context
+property -- an undefined property evaluates to the empty string, so every
+workflow in this repo computed the SAME group and they cancelled each other.
+`github.workflow_ref` (`owner/repo/.github/workflows/<file>@<ref>`) is
+documented and unique per file, so it is the key the workflows use.
 
 ---
 

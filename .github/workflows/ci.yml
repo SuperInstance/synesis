@@ -1,3 +1,33 @@
+# CI — the gates this crate promises, enforced by the repo.
+#
+# Two defects this file carried until now, both fixed here.
+#
+# 1. The concurrency group was `${{ github.workflow_file }}-${{ github.ref }}`.
+#    `github.workflow_file` is not a context property GitHub documents — the
+#    documented set is `github.workflow`, `github.workflow_ref` and
+#    `github.workflow_sha`. An undefined property evaluates to the empty
+#    string, so ci.yml, documentation.yml, release.yml and security.yml all
+#    computed the SAME group, and every new run cancelled whichever sibling
+#    run was still in flight. The receipt is in the run history: on head
+#    3a1a8eec the Documentation run 53110540100 was created at 08:03:29Z and
+#    cancelled at 08:03:30Z — one second later — while the CI run on the same
+#    head went on to succeed. The documentation gate did not fail; it never
+#    ran. `github.workflow_ref` is documented and unique per file
+#    (owner/repo/.github/workflows/<file>@<ref>), so it is what the group key
+#    has to be.
+#
+# 2. The workflow had no `permissions:` block at all, so every job ran on
+#    the repository's default token, which this repository leaves read/write
+#    (gh api repos/SuperInstance/synesis/actions/permissions reports
+#    allowed_actions: all and no default_workflow_permissions override). The
+#    workflow only reads the tree, so it now says so.
+#
+# House rules this file obeys: the token is the minimum a job needs and never
+# more (the coverage job widens it by exactly one key, id-token: write, for
+# the codecov OIDC exchange — it needs no `actions: read`, because the OIDC
+# token is the only credential the upload uses); -D warnings is never
+# weakened; the MSRV job reads the rust-version the workspace actually
+# declares.
 name: CI
 
 on:
@@ -6,8 +36,11 @@ on:
   pull_request:
     branches: [main, develop]
 
+permissions:
+  contents: read
+
 concurrency:
-  group: ${{ github.workflow_file }}-${{ github.ref }}
+  group: ${{ github.workflow_ref }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
