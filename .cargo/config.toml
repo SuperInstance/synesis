@@ -1,0 +1,7 @@
+# Cargo 1.84+ can prefer dependency versions that are compatible with the
+# declared `rust-version` instead of simply taking the newest release.
+# Without this, the MSRV job (which pins an older toolchain) resolves the very
+# newest crates and fails with "package X cannot be built because it requires
+# rustc 1.9x or newer".
+[resolver]
+incompatible-rust-versions = "fallback"

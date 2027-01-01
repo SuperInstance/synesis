@@ -49,7 +49,10 @@ impl FrameType {
             0x06 => Ok(FrameType::StreamEnd),
             0x07 => Ok(FrameType::Error),
             0x08 => Ok(FrameType::PrewarmSignal),
-            _ => Err(CloudError::validation(format!("Invalid frame type: 0x{:02x}", b))),
+            _ => Err(CloudError::validation(format!(
+                "Invalid frame type: 0x{:02x}",
+                b
+            ))),
         }
     }
 
@@ -84,7 +87,10 @@ impl Frame {
             )));
         }
 
-        Ok(Self { frame_type, payload })
+        Ok(Self {
+            frame_type,
+            payload,
+        })
     }
 
     /// Create frame from message
@@ -100,8 +106,7 @@ impl Frame {
             TunnelMessage::PrewarmSignal(_) => FrameType::PrewarmSignal,
         };
 
-        let payload = serde_json::to_vec(&message)
-            .map_err(CloudError::Serialization)?;
+        let payload = serde_json::to_vec(&message).map_err(CloudError::Serialization)?;
 
         Self::new(frame_type, payload)
     }
@@ -144,13 +149,15 @@ impl Frame {
 
         let payload = data[5..5 + payload_len].to_vec();
 
-        Ok(Self { frame_type, payload })
+        Ok(Self {
+            frame_type,
+            payload,
+        })
     }
 
     /// Parse payload as message
     pub fn to_message(&self) -> CloudResult<TunnelMessage> {
-        serde_json::from_slice(&self.payload)
-            .map_err(CloudError::Serialization)
+        serde_json::from_slice(&self.payload).map_err(CloudError::Serialization)
     }
 
     /// Get payload length
@@ -172,10 +179,7 @@ mod tests {
 
     #[test]
     fn test_frame_encode_decode() {
-        let frame = Frame::new(
-            FrameType::Heartbeat,
-            b"test payload".to_vec(),
-        ).unwrap();
+        let frame = Frame::new(FrameType::Heartbeat, b"test payload".to_vec()).unwrap();
 
         let encoded = frame.encode();
         assert_eq!(encoded.len(), 5 + 12); // 5 header + 12 payload

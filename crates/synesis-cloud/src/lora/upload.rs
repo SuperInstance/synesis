@@ -3,7 +3,7 @@
 //! Handles uploading local LoRAs to cloud storage
 
 use crate::error::{CloudError, CloudResult};
-use crate::lora::types::{LocalLora, CloudLora, UploadProgress, UploadStatus};
+use crate::lora::types::{CloudLora, LocalLora, UploadProgress, UploadStatus};
 use crate::tunnel::tunnel::CloudTunnel;
 use std::sync::Arc;
 use std::time::Duration;
@@ -49,8 +49,7 @@ impl LoraUploadClient {
         tracing::info!("Starting LoRA upload: {} ({})", lora.name, lora.id);
 
         // Read LoRA file
-        let data = tokio::fs::read(&lora.path).await
-            .map_err(CloudError::Io)?;
+        let data = tokio::fs::read(&lora.path).await.map_err(CloudError::Io)?;
 
         // Calculate chunks
         let total_chunks = (data.len() / self.chunk_size) + 1;
@@ -148,7 +147,10 @@ impl LoraHotSwap {
         let mut loaded = self.loaded_loras.write().await;
 
         if loaded.contains(&lora_id.to_string()) {
-            return Err(CloudError::validation(format!("LoRA {} already loaded", lora_id)));
+            return Err(CloudError::validation(format!(
+                "LoRA {} already loaded",
+                lora_id
+            )));
         }
 
         // TODO: Actual LoRA loading
@@ -163,7 +165,9 @@ impl LoraHotSwap {
     pub async fn unload(&self, lora_id: &str) -> CloudResult<()> {
         let mut loaded = self.loaded_loras.write().await;
 
-        let pos = loaded.iter().position(|id| id == lora_id)
+        let pos = loaded
+            .iter()
+            .position(|id| id == lora_id)
             .ok_or_else(|| CloudError::validation(format!("LoRA {} not loaded", lora_id)))?;
 
         loaded.remove(pos);

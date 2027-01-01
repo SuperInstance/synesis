@@ -5,5 +5,5 @@
 pub mod r#types;
 pub mod upload;
 
-pub use r#types::{LocalLora, CloudLora, UploadProgress, LoraStatus, UploadStatus};
-pub use upload::{LoraUploadClient, LoraHotSwap};
+pub use r#types::{CloudLora, LocalLora, LoraStatus, UploadProgress, UploadStatus};
+pub use upload::{LoraHotSwap, LoraUploadClient};

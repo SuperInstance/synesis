@@ -141,7 +141,7 @@ fn read_memory_usage_linux() -> CloudResult<f32> {
             "MemFree:" => free_memory = value * 1024,
             "Buffers:" => buffers = value * 1024,
             "Cached:" => cached = value * 1024,
-            _ => {}
+            _ => {},
         }
     }
 

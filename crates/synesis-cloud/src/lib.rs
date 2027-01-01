@@ -60,15 +60,15 @@
 #![warn(unused_extern_crates)]
 #![warn(unused_imports)]
 
-pub mod error;
-pub mod tunnel;
-pub mod escalation;
 pub mod billing;
-pub mod lora;
-pub mod telemetry;
 pub mod collaborator;
+pub mod error;
+pub mod escalation;
+pub mod lora;
 pub mod protocol;
 pub mod streaming;
+pub mod telemetry;
+pub mod tunnel;
 
 // Re-exports
 pub use error::{CloudError, CloudResult};
@@ -76,8 +76,8 @@ pub use error::{CloudError, CloudResult};
 pub mod prelude {
     //! Common imports for using synesis-cloud
 
-    pub use crate::error::{CloudError, CloudResult};
-    pub use crate::tunnel::types::TunnelConfig;
-    pub use crate::escalation::types::{EscalationRequest, CloudModel};
     pub use crate::billing::types::{BillingTier, LocalLedger};
+    pub use crate::error::{CloudError, CloudResult};
+    pub use crate::escalation::types::{CloudModel, EscalationRequest};
+    pub use crate::tunnel::types::TunnelConfig;
 }

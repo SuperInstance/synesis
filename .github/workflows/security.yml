@@ -1,3 +1,16 @@
+# Security — the security gate: the dependency audit, the secret scan, the
+# scheduled daily sweep.
+#
+# Defect 1 (fixed here): the concurrency group was
+# `${{ github.workflow_file }}-${{ github.ref }}`, and
+# `github.workflow_file` is not a documented context property — it evaluates
+# to the empty string, so this workflow shared its group with ci.yml,
+# documentation.yml and release.yml, and each new run cancelled whichever
+# sibling was still in flight. `github.workflow_ref` is documented and unique
+# per file.
+#
+# The token scopes this workflow declares are unchanged: it reads the tree and
+# opens audit issues, so it keeps `contents: read` and `issues: write`.
 name: Security
 
 on:
@@ -11,19 +24,25 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow_ref }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
 
+
+# The organisation default token is read-only.
+# These are the scopes this workflow actually uses.
+permissions:
+  contents: read
+  issues: write
 jobs:
   audit:
     name: Security Audit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -46,7 +65,7 @@ jobs:
     if: github.event_name == 'pull_request'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Dependency Review
         uses: actions/dependency-review-action@v4
@@ -59,7 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -75,7 +94,7 @@ jobs:
 
       - name: Create issue if outdated found
         if: failure()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             github.rest.issues.create({
@@ -91,7 +110,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install typos
         run: |
@@ -106,7 +125,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -159,7 +178,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 

@@ -3,7 +3,7 @@
 //! Ensures privacy proxy works correctly with cloud communication
 
 use privox::{Redactor, RedactorConfig, TokenVault};
-use synesis_cloud::escalation::types::{EscalationRequest, EscalationContext};
+use synesis_cloud::escalation::types::{EscalationContext, EscalationRequest};
 
 #[test]
 fn test_privacy_cloud_roundtrip() {
@@ -63,14 +63,17 @@ fn test_multiple_patterns_redaction() {
     let mut redactor = Redactor::new(config, vault).unwrap();
 
     // Email (detects), phone (detects with 10 digits), API key (needs 20+ chars after sk-)
-    let user_query = "Contact me at jane@example.com or call 555-123-4567. API key: sk-test-12345678901234567";
+    let user_query =
+        "Contact me at jane@example.com or call 555-123-4567. API key: sk-test-12345678901234567";
 
     let redacted_result = redactor.redact(user_query, "test-session");
 
     // Verify all patterns are redacted
     assert!(!redacted_result.redacted_text.contains("jane@example.com"));
     assert!(!redacted_result.redacted_text.contains("555-123-4567"));
-    assert!(!redacted_result.redacted_text.contains("sk-test-12345678901234567"));
+    assert!(!redacted_result
+        .redacted_text
+        .contains("sk-test-12345678901234567"));
 
     // Should have 3 redactions
     assert_eq!(redacted_result.stats.patterns_redacted, 3);

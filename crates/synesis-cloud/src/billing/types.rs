@@ -32,7 +32,9 @@ pub enum BillingTier {
 
 impl Default for BillingTier {
     fn default() -> Self {
-        Self::Managed { markup_percent: 3.0 }
+        Self::Managed {
+            markup_percent: 3.0,
+        }
     }
 }
 
@@ -114,7 +116,14 @@ mod tests {
 
     #[test]
     fn test_billing_tier_markup() {
-        let tier = BillingTier::Managed { markup_percent: 3.0 };
-        assert!(matches!(tier, BillingTier::Managed { markup_percent: 3.0 }));
+        let tier = BillingTier::Managed {
+            markup_percent: 3.0,
+        };
+        assert!(matches!(
+            tier,
+            BillingTier::Managed {
+                markup_percent: 3.0
+            }
+        ));
     }
 }

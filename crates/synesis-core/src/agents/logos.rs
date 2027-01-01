@@ -262,7 +262,8 @@ impl LogosAgent {
         let cosine_similarity = raw.similarity;
 
         // Apply recency boost: More recent = higher boost (capped at MAX_RECENCY_BOOST)
-        let days_penalty = (raw.days_since_update as f32 * DAYS_PENALTY_FACTOR).min(MAX_DAYS_PENALTY);
+        let days_penalty =
+            (raw.days_since_update as f32 * DAYS_PENALTY_FACTOR).min(MAX_DAYS_PENALTY);
         let recency_boost = MAX_RECENCY_BOOST - days_penalty;
 
         // Apply source quality multiplier based on document type
@@ -406,8 +407,7 @@ impl LogosAgent {
         if !context.is_empty() {
             // Average relevance of retrieved chunks (safe: context not empty)
             let len = context.len() as f32;
-            let avg_relevance: f32 =
-                context.iter().map(|c| c.relevance).sum::<f32>() / len;
+            let avg_relevance: f32 = context.iter().map(|c| c.relevance).sum::<f32>() / len;
 
             // Number of high-relevance chunks (>0.7)
             let high_quality_count = context.iter().filter(|c| c.relevance > 0.7).count();

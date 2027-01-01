@@ -21,10 +21,10 @@
 //! - **Request/response**: Bound by network latency + model processing
 //! - **Heartbeat overhead**: ~100 bytes every 30 seconds
 
+use super::endpoint::{connect_to_cloud, create_endpoint};
+use super::heartbeat::{HeartbeatConfig, HeartbeatService};
 use super::r#types::{TunnelConfig, TunnelState, TunnelStats};
 use super::state::ConnectionStateMachine;
-use super::heartbeat::{HeartbeatService, HeartbeatConfig};
-use super::endpoint::{create_endpoint, connect_to_cloud};
 use crate::error::{CloudError, CloudResult};
 use std::sync::Arc;
 use std::time::Instant;
@@ -144,14 +144,14 @@ impl CloudTunnel {
 
                 tracing::info!("Tunnel connected successfully");
                 Ok(())
-            }
+            },
             Err(e) => {
                 self.state_machine.transition(TunnelState::Failed {
                     error: e.to_string(),
                     at: Instant::now(),
                 });
                 Err(e)
-            }
+            },
         }
     }
 
@@ -169,11 +169,8 @@ impl CloudTunnel {
         let cloud_url = self.config.cloud_url.clone();
         let server_name = extract_server_name(&cloud_url)?;
 
-        let conn = connect_to_cloud(
-            self.endpoint.as_ref().unwrap(),
-            &cloud_url,
-            &server_name,
-        ).await?;
+        let conn =
+            connect_to_cloud(self.endpoint.as_ref().unwrap(), &cloud_url, &server_name).await?;
 
         // Store connection
         *self.connection.write().await = Some(conn.clone());
@@ -254,36 +251,36 @@ impl CloudTunnel {
     /// ```
     pub async fn request(&self, data: &[u8]) -> CloudResult<Vec<u8>> {
         // Get connection (clone to avoid holding lock across await)
-        let conn = self.connection.read().await
+        let conn = self
+            .connection
+            .read()
+            .await
             .as_ref()
             .ok_or_else(|| {
-                CloudError::tunnel_connection(
-                    "Tunnel not connected. Call connect() first."
-                )
+                CloudError::tunnel_connection("Tunnel not connected. Call connect() first.")
             })?
             .clone();
 
         // Open bidirectional stream
-        let (mut send, mut recv) = conn.open_bi().await
-            .map_err(|e| CloudError::tunnel_connection(format!(
-                "Failed to open QUIC bidirectional stream: {}", e
-            )))?;
+        let (mut send, mut recv) = conn.open_bi().await.map_err(|e| {
+            CloudError::tunnel_connection(format!(
+                "Failed to open QUIC bidirectional stream: {}",
+                e
+            ))
+        })?;
 
         // Send request data
-        send.write_all(data).await
-            .map_err(|e| CloudError::tunnel_connection(format!(
-                "Failed to send request data: {}", e
-            )))?;
-        send.finish().await
-            .map_err(|e| CloudError::tunnel_connection(format!(
-                "Failed to finish sending: {}", e
-            )))?;
+        send.write_all(data).await.map_err(|e| {
+            CloudError::tunnel_connection(format!("Failed to send request data: {}", e))
+        })?;
+        send.finish().await.map_err(|e| {
+            CloudError::tunnel_connection(format!("Failed to finish sending: {}", e))
+        })?;
 
         // Receive response (with size limit to prevent memory exhaustion)
-        let response = recv.read_to_end(MAX_RESPONSE_SIZE).await
-            .map_err(|e| CloudError::tunnel_connection(format!(
-                "Failed to read response: {}", e
-            )))?;
+        let response = recv.read_to_end(MAX_RESPONSE_SIZE).await.map_err(|e| {
+            CloudError::tunnel_connection(format!("Failed to read response: {}", e))
+        })?;
 
         // Update statistics (bytes sent/received, request count)
         let mut stats = self.stats.write().await;
@@ -298,10 +295,11 @@ impl CloudTunnel {
 
 /// Extract server name from URL
 fn extract_server_name(url: &str) -> CloudResult<String> {
-    let parsed = url::Url::parse(url)
-        .map_err(|e| CloudError::validation(format!("Invalid URL: {}", e)))?;
+    let parsed =
+        url::Url::parse(url).map_err(|e| CloudError::validation(format!("Invalid URL: {}", e)))?;
 
-    parsed.host_str()
+    parsed
+        .host_str()
         .map(|s| s.to_string())
         .ok_or_else(|| CloudError::validation("No host in URL"))
 }
@@ -343,7 +341,7 @@ mod tests {
     fn test_tunnel_validation() {
         let config = TunnelConfig {
             cert_path: PathBuf::new(), // Empty
-            key_path: PathBuf::new(), // Empty
+            key_path: PathBuf::new(),  // Empty
             ..Default::default()
         };
 

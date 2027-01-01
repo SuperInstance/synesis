@@ -1,5 +1,11 @@
 # Rust formatting configuration
 # https://rust-lang.github.io/rustfmt/
+#
+# Note: several options below are nightly-only rustfmt features. The repo
+# pins `channel = "stable"` in rust-toolchain.toml and CI checks formatting
+# with stable rustfmt (`cargo +stable fmt --all -- --check`), so stable
+# ignores those options (it prints a warning) and the committed code is
+# formatted to stable's output.
 
 edition = "2021"
 max_width = 100

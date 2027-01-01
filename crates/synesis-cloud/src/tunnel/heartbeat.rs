@@ -194,28 +194,33 @@ impl HeartbeatService {
         };
 
         // Serialize
-        let data = serde_json::to_vec(&heartbeat)
-            .map_err(CloudError::Serialization)?;
+        let data = serde_json::to_vec(&heartbeat).map_err(CloudError::Serialization)?;
 
         // Send on unidirectional stream
-        let mut send = conn.open_uni().await
+        let mut send = conn
+            .open_uni()
+            .await
             .map_err(|e| CloudError::tunnel_connection(format!("Failed to open stream: {}", e)))?;
 
         // Message type: Heartbeat (0x01)
-        send.write_all(&[0x01]).await
+        send.write_all(&[0x01])
+            .await
             .map_err(|e| CloudError::tunnel_connection(format!("Failed to write type: {}", e)))?;
 
         // Length (4 bytes big-endian)
         let len = data.len() as u32;
-        send.write_all(&len.to_be_bytes()).await
+        send.write_all(&len.to_be_bytes())
+            .await
             .map_err(|e| CloudError::tunnel_connection(format!("Failed to write length: {}", e)))?;
 
         // Payload
-        send.write_all(&data).await
-            .map_err(|e| CloudError::tunnel_connection(format!("Failed to write payload: {}", e)))?;
+        send.write_all(&data).await.map_err(|e| {
+            CloudError::tunnel_connection(format!("Failed to write payload: {}", e))
+        })?;
 
-        send.finish().await
-            .map_err(|e| CloudError::tunnel_connection(format!("Failed to finish stream: {}", e)))?;
+        send.finish().await.map_err(|e| {
+            CloudError::tunnel_connection(format!("Failed to finish stream: {}", e))
+        })?;
 
         tracing::trace!("Heartbeat sent: seq={}", sequence);
 
@@ -243,8 +248,8 @@ impl HeartbeatService {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
 
     #[test]
     fn test_heartbeat_config_defaults() {

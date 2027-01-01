@@ -121,17 +121,22 @@ impl StreamBuilder {
     }
 
     /// Start streaming escalation
-    pub async fn escalate(&self, _request: crate::escalation::types::EscalationRequest) -> CloudResult<StreamingResponse> {
+    pub async fn escalate(
+        &self,
+        _request: crate::escalation::types::EscalationRequest,
+    ) -> CloudResult<StreamingResponse> {
         // TODO: Implement actual streaming via QUIC
         // For now, return a mock stream
         let (tx, rx) = mpsc::channel(100);
 
         // Mock: send a single chunk
-        let _ = tx.send(StreamChunk {
-            content: "Mock streaming response".to_string(),
-            sequence: 0,
-            is_final: true,
-        }).await;
+        let _ = tx
+            .send(StreamChunk {
+                content: "Mock streaming response".to_string(),
+                sequence: 0,
+                is_final: true,
+            })
+            .await;
 
         Ok(StreamingResponse::new(rx))
     }
@@ -146,17 +151,21 @@ mod tests {
         let (tx, rx) = mpsc::channel(100);
 
         tokio::spawn(async move {
-            let _ = tx.send(StreamChunk {
-                content: "Hello".to_string(),
-                sequence: 0,
-                is_final: false,
-            }).await;
+            let _ = tx
+                .send(StreamChunk {
+                    content: "Hello".to_string(),
+                    sequence: 0,
+                    is_final: false,
+                })
+                .await;
 
-            let _ = tx.send(StreamChunk {
-                content: " World".to_string(),
-                sequence: 1,
-                is_final: true,
-            }).await;
+            let _ = tx
+                .send(StreamChunk {
+                    content: " World".to_string(),
+                    sequence: 1,
+                    is_final: true,
+                })
+                .await;
         });
 
         let stream = StreamingResponse::new(rx);
@@ -170,11 +179,13 @@ mod tests {
         let (tx, rx) = mpsc::channel(100);
 
         tokio::spawn(async move {
-            let _ = tx.send(StreamChunk {
-                content: "Test".to_string(),
-                sequence: 0,
-                is_final: true,
-            }).await;
+            let _ = tx
+                .send(StreamChunk {
+                    content: "Test".to_string(),
+                    sequence: 0,
+                    is_final: true,
+                })
+                .await;
         });
 
         let mut stream = StreamingResponse::new(rx);

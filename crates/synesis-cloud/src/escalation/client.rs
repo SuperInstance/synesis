@@ -25,7 +25,7 @@
 //! - Large context: 10-30 seconds
 
 use crate::error::{CloudError, CloudResult};
-use crate::escalation::types::{EscalationRequest, EscalationResponse, CloudModel};
+use crate::escalation::types::{CloudModel, EscalationRequest, EscalationResponse};
 use crate::tunnel::tunnel::CloudTunnel;
 use std::sync::Arc;
 use std::time::Duration;
@@ -118,11 +118,7 @@ impl EscalationClient {
     ///     Duration::from_secs(30),
     /// );
     /// ```
-    pub fn new(
-        tunnel: Arc<CloudTunnel>,
-        api_key: String,
-        timeout: Duration,
-    ) -> Self {
+    pub fn new(tunnel: Arc<CloudTunnel>, api_key: String, timeout: Duration) -> Self {
         Self {
             tunnel,
             api_key,
@@ -149,7 +145,10 @@ impl EscalationClient {
     /// * Tunnel connection error
     /// * Timeout error
     /// * Cloud API error
-    pub async fn escalate(&self, mut request: EscalationRequest) -> CloudResult<EscalationResponse> {
+    pub async fn escalate(
+        &self,
+        mut request: EscalationRequest,
+    ) -> CloudResult<EscalationResponse> {
         // Ensure request_id is set
         if request.request_id.is_empty() {
             request.request_id = Uuid::new_v4().to_string();
@@ -164,21 +163,17 @@ impl EscalationClient {
         Self::validate_request(&request)?;
 
         // Serialize request
-        let payload = serde_json::to_vec(&request)
-            .map_err(CloudError::Serialization)?;
+        let payload = serde_json::to_vec(&request).map_err(CloudError::Serialization)?;
 
         // Send via tunnel
-        let response_data = tokio::time::timeout(
-            self.timeout,
-            self.tunnel.request(&payload)
-        )
-        .await
-        .map_err(|_| CloudError::Timeout(self.timeout))?
-        .map_err(|e| CloudError::tunnel_connection(format!("Escalation failed: {}", e)))?;
+        let response_data = tokio::time::timeout(self.timeout, self.tunnel.request(&payload))
+            .await
+            .map_err(|_| CloudError::Timeout(self.timeout))?
+            .map_err(|e| CloudError::tunnel_connection(format!("Escalation failed: {}", e)))?;
 
         // Parse response
-        let response: EscalationResponse = serde_json::from_slice(&response_data)
-            .map_err(CloudError::Serialization)?;
+        let response: EscalationResponse =
+            serde_json::from_slice(&response_data).map_err(CloudError::Serialization)?;
 
         // Verify request_id matches
         if response.request_id != request.request_id {
@@ -206,7 +201,9 @@ impl EscalationClient {
         &self,
         _request: EscalationRequest,
     ) -> CloudResult<tokio::sync::mpsc::Receiver<String>> {
-        Err(CloudError::other("Streaming not yet implemented - see Session 2.10"))
+        Err(CloudError::other(
+            "Streaming not yet implemented - see Session 2.10",
+        ))
     }
 
     /// Validate escalation request
@@ -229,7 +226,7 @@ impl EscalationClient {
         // Validate query is not empty
         if request.query.is_empty() {
             return Err(CloudError::validation(
-                "Query cannot be empty. Please provide a non-empty query string."
+                "Query cannot be empty. Please provide a non-empty query string.",
             ));
         }
 
@@ -246,16 +243,14 @@ impl EscalationClient {
         if request.max_tokens < MIN_MAX_TOKENS {
             return Err(CloudError::validation(format!(
                 "max_tokens must be at least {} (got {})",
-                MIN_MAX_TOKENS,
-                request.max_tokens
+                MIN_MAX_TOKENS, request.max_tokens
             )));
         }
 
         if request.max_tokens > MAX_MAX_TOKENS {
             return Err(CloudError::validation(format!(
                 "max_tokens too large (got {}, max {})",
-                request.max_tokens,
-                MAX_MAX_TOKENS
+                request.max_tokens, MAX_MAX_TOKENS
             )));
         }
 
@@ -265,9 +260,7 @@ impl EscalationClient {
             if !(MIN_TIMEOUT_SECS..=MAX_TIMEOUT_SECS).contains(&timeout_u64) {
                 return Err(CloudError::validation(format!(
                     "timeout_secs must be between {} and {} seconds (got {})",
-                    MIN_TIMEOUT_SECS,
-                    MAX_TIMEOUT_SECS,
-                    timeout
+                    MIN_TIMEOUT_SECS, MAX_TIMEOUT_SECS, timeout
                 )));
             }
         }
@@ -308,15 +301,9 @@ mod tests {
 
     #[test]
     fn test_client_creation() {
-        let tunnel = Arc::new(crate::tunnel::tunnel::CloudTunnel::new(
-            make_test_config()
-        ).unwrap());
+        let tunnel = Arc::new(crate::tunnel::tunnel::CloudTunnel::new(make_test_config()).unwrap());
 
-        let client = EscalationClient::new(
-            tunnel,
-            "test-key".to_string(),
-            Duration::from_secs(30),
-        );
+        let client = EscalationClient::new(tunnel, "test-key".to_string(), Duration::from_secs(30));
 
         assert_eq!(client.api_key, "test-key");
         assert_eq!(client.timeout, Duration::from_secs(30));
@@ -325,15 +312,14 @@ mod tests {
 
     #[test]
     fn test_client_with_default_model() {
-        let tunnel = Arc::new(crate::tunnel::tunnel::CloudTunnel::new(
-            make_test_config()
-        ).unwrap());
+        let tunnel = Arc::new(crate::tunnel::tunnel::CloudTunnel::new(make_test_config()).unwrap());
 
         let client = EscalationClient::new(
             tunnel.clone(),
             "test-key".to_string(),
             Duration::from_secs(30),
-        ).with_default_model(CloudModel::ClaudeOpus);
+        )
+        .with_default_model(CloudModel::ClaudeOpus);
 
         assert_eq!(client.default_model, CloudModel::ClaudeOpus);
     }

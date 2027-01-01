@@ -2,8 +2,8 @@
 //!
 //! This module provides local-first billing with cloud sync.
 
-pub mod r#types;
 pub mod client;
+pub mod r#types;
 
-pub use r#types::{BillingTier, LocalLedger, UsageEvent, Balance};
 pub use client::{BillingClient, CostCalculation};
+pub use r#types::{Balance, BillingTier, LocalLedger, UsageEvent};

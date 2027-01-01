@@ -2,8 +2,8 @@
 //!
 //! This module provides TLS 1.3 configuration with mTLS support.
 
-use rustls::{Certificate, PrivateKey, ClientConfig, RootCertStore};
-use rustls_pemfile::{certs, rsa_private_keys, ec_private_keys, pkcs8_private_keys};
+use rustls::{Certificate, ClientConfig, PrivateKey, RootCertStore};
+use rustls_pemfile::{certs, ec_private_keys, pkcs8_private_keys, rsa_private_keys};
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
@@ -19,18 +19,13 @@ use crate::error::{CloudError, CloudResult};
 ///
 /// # Returns
 /// * `ClientConfig` configured for mTLS with system root CAs
-pub fn create_tls_config(
-    cert_path: &Path,
-    key_path: &Path,
-) -> CloudResult<Arc<ClientConfig>> {
+pub fn create_tls_config(cert_path: &Path, key_path: &Path) -> CloudResult<Arc<ClientConfig>> {
     // Load device certificate
-    let cert_file = File::open(cert_path).map_err(|e| {
-        CloudError::certificate(format!("Failed to open certificate file: {}", e))
-    })?;
+    let cert_file = File::open(cert_path)
+        .map_err(|e| CloudError::certificate(format!("Failed to open certificate file: {}", e)))?;
     let mut cert_reader = BufReader::new(cert_file);
-    let cert_vec = certs(&mut cert_reader).map_err(|e| {
-        CloudError::certificate(format!("Failed to parse certificate: {}", e))
-    })?;
+    let cert_vec = certs(&mut cert_reader)
+        .map_err(|e| CloudError::certificate(format!("Failed to parse certificate: {}", e)))?;
     let certs = cert_vec.into_iter().map(Certificate).collect::<Vec<_>>();
 
     if certs.is_empty() {
@@ -38,26 +33,24 @@ pub fn create_tls_config(
     }
 
     // Load device private key (try RSA, then EC, then PKCS8)
-    let key_file = File::open(key_path).map_err(|e| {
-        CloudError::certificate(format!("Failed to open key file: {}", e))
-    })?;
+    let key_file = File::open(key_path)
+        .map_err(|e| CloudError::certificate(format!("Failed to open key file: {}", e)))?;
     let mut key_reader = BufReader::new(key_file);
 
     // Try RSA private keys first
-    let keys = rsa_private_keys(&mut key_reader).map_err(|e| {
-        CloudError::certificate(format!("Failed to parse RSA key: {}", e))
-    })?;
+    let keys = rsa_private_keys(&mut key_reader)
+        .map_err(|e| CloudError::certificate(format!("Failed to parse RSA key: {}", e)))?;
 
     let key = if !keys.is_empty() {
         keys[0].clone()
     } else {
         // Reset reader and try EC keys
-        key_reader = BufReader::new(File::open(key_path).map_err(|e| {
-            CloudError::certificate(format!("Failed to reopen key file: {}", e))
-        })?);
-        let keys = ec_private_keys(&mut key_reader).map_err(|e| {
-            CloudError::certificate(format!("Failed to parse EC key: {}", e))
-        })?;
+        key_reader =
+            BufReader::new(File::open(key_path).map_err(|e| {
+                CloudError::certificate(format!("Failed to reopen key file: {}", e))
+            })?);
+        let keys = ec_private_keys(&mut key_reader)
+            .map_err(|e| CloudError::certificate(format!("Failed to parse EC key: {}", e)))?;
 
         if !keys.is_empty() {
             keys[0].clone()
@@ -110,9 +103,7 @@ pub fn create_tls_config(
 ///
 /// # Returns
 /// * `(Certificate, PrivateKey)` pair for the device
-pub fn generate_device_certificate(
-    device_id: &str,
-) -> CloudResult<(Certificate, PrivateKey)> {
+pub fn generate_device_certificate(device_id: &str) -> CloudResult<(Certificate, PrivateKey)> {
     use rcgen::{Certificate as RcgenCert, CertificateParams, DnType, KeyPair, SanType};
 
     // Generate key pair
@@ -121,25 +112,31 @@ pub fn generate_device_certificate(
 
     // Build certificate parameters
     let mut params = CertificateParams::default();
-    params.distinguished_name.push(DnType::CommonName, format!("device-{}", device_id));
-    params.distinguished_name.push(DnType::OrganizationName, "SuperInstance");
+    params
+        .distinguished_name
+        .push(DnType::CommonName, format!("device-{}", device_id));
+    params
+        .distinguished_name
+        .push(DnType::OrganizationName, "SuperInstance");
     params.not_before = time::OffsetDateTime::now_utc();
     params.not_after = time::OffsetDateTime::now_utc() + time::Duration::days(365);
     params.key_pair = Some(key_pair);
 
     // Subject alternative name (DNS name for device)
-    params.subject_alt_names = vec![SanType::DnsName(format!("{}.device.superinstance.ai", device_id))];
+    params.subject_alt_names = vec![SanType::DnsName(format!(
+        "{}.device.superinstance.ai",
+        device_id
+    ))];
 
     // Extended key usage for client auth
-    params.extended_key_usages = vec![
-        rcgen::ExtendedKeyUsagePurpose::ClientAuth,
-    ];
+    params.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::ClientAuth];
 
     let cert = RcgenCert::from_params(params)
         .map_err(|e| CloudError::certificate(format!("Failed to generate certificate: {}", e)))?;
 
     // Convert to rustls types
-    let cert_der = cert.serialize_der()
+    let cert_der = cert
+        .serialize_der()
         .map_err(|e| CloudError::certificate(format!("Failed to serialize certificate: {}", e)))?;
     let key_der = cert.serialize_private_key_der();
 

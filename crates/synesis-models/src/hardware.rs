@@ -35,15 +35,15 @@ const MIN_RAM_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MIN_DISK_BYTES: u64 = 10 * 1024 * 1024 * 1024;
 
 /// Tier thresholds for RAM (in GB)
-const TIER_RAM_HIGH: u64 = 64;    // >= 64GB: Tier 4
-const TIER_RAM_MID: u64 = 32;     // >= 32GB: Tier 3
-const TIER_RAM_LOW: u64 = 16;     // >= 16GB: Tier 2
+const TIER_RAM_HIGH: u64 = 64; // >= 64GB: Tier 4
+const TIER_RAM_MID: u64 = 32; // >= 32GB: Tier 3
+const TIER_RAM_LOW: u64 = 16; // >= 16GB: Tier 2
 
 /// Tier thresholds for GPU VRAM (in GB)
-const TIER_VRAM_HIGH: u64 = 24;   // >= 24GB: Tier 5
-const TIER_VRAM_MID: u64 = 12;    // >= 12GB: Tier 4
-const TIER_VRAM_LOW: u64 = 8;     // >= 8GB: Tier 3
-const TIER_VRAM_MIN: u64 = 4;     // >= 4GB: Tier 2
+const TIER_VRAM_HIGH: u64 = 24; // >= 24GB: Tier 5
+const TIER_VRAM_MID: u64 = 12; // >= 12GB: Tier 4
+const TIER_VRAM_LOW: u64 = 8; // >= 8GB: Tier 3
+const TIER_VRAM_MIN: u64 = 4; // >= 4GB: Tier 2
 
 /// Conversion factor: Megabytes to Bytes
 const MB_TO_BYTES: u64 = 1024 * 1024;
@@ -632,8 +632,7 @@ impl HardwareInfo {
     /// # Returns
     /// `true` if system meets all minimum requirements
     pub fn meets_minimum_requirements(&self) -> bool {
-        self.ram_bytes >= MIN_RAM_BYTES
-            && self.disk.available_bytes >= MIN_DISK_BYTES
+        self.ram_bytes >= MIN_RAM_BYTES && self.disk.available_bytes >= MIN_DISK_BYTES
     }
 
     /// Check if hardware can run a model of given size
@@ -684,7 +683,7 @@ impl HardwareInfo {
     /// The final tier is the maximum of RAM and GPU tiers.
     ///
     /// # Example
-    /// ```ignore
+    /// ```text
     /// // 32 GB RAM + RTX 4090 (24 GB VRAM) = Tier 5
     /// // 16 GB RAM + RTX 3060 (12 GB VRAM) = Tier 4
     /// // 8 GB RAM + no GPU = Tier 1

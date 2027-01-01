@@ -36,7 +36,8 @@ async fn test_escalation_request_timeout() {
     let result = timeout(timeout_dur, async {
         tokio::time::sleep(Duration::from_secs(1)).await;
         "completed"
-    }).await;
+    })
+    .await;
 
     assert!(result.is_err(), "Request should timeout");
 }
@@ -111,7 +112,11 @@ mod performance_tests {
         let duration = start.elapsed();
 
         // Serialization should be very fast (< 1ms)
-        assert!(duration.as_millis() < 10, "Serialization too slow: {:?}", duration);
+        assert!(
+            duration.as_millis() < 10,
+            "Serialization too slow: {:?}",
+            duration
+        );
         assert!(!serialized.is_empty());
     }
 
@@ -137,6 +142,10 @@ mod performance_tests {
         let duration = start.elapsed();
 
         // Deserialization should be very fast (< 1ms)
-        assert!(duration.as_millis() < 10, "Deserialization too slow: {:?}", duration);
+        assert!(
+            duration.as_millis() < 10,
+            "Deserialization too slow: {:?}",
+            duration
+        );
     }
 }

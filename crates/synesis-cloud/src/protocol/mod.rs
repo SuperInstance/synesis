@@ -2,13 +2,12 @@
 //!
 //! This module defines the wire protocol for QUIC tunnel communication.
 
-pub mod messages;
 pub mod frame;
+pub mod messages;
 
-pub use messages::{
-    TunnelMessage, HeartbeatData, HeartbeatAckData, EscalationRequestData,
-    EscalationResponseData, StreamChunkData, StreamEndData, ErrorData,
-    PrewarmSignalData, EscalationContextData, KnowledgeChunkData,
-    MessageData, UserPreferencesData, TokenUsageData,
-};
 pub use frame::{Frame, FrameType};
+pub use messages::{
+    ErrorData, EscalationContextData, EscalationRequestData, EscalationResponseData,
+    HeartbeatAckData, HeartbeatData, KnowledgeChunkData, MessageData, PrewarmSignalData,
+    StreamChunkData, StreamEndData, TokenUsageData, TunnelMessage, UserPreferencesData,
+};
