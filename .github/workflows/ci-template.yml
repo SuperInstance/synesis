@@ -25,6 +25,11 @@ jobs:
   test:
     name: Test (${{ matrix.os }}, ${{ matrix.rust }})
     runs-on: ${{ matrix.os }}
+    env:
+      # rust-toolchain.toml pins this repo to stable and silently overrides
+      # `rustup default`, so without this every matrix leg - including the
+      # nightly one - actually ran stable.
+      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
     strategy:
       fail-fast: false
       matrix:
@@ -42,7 +47,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -51,7 +56,7 @@ jobs:
           components: rustfmt, clippy
 
       - name: Configure Cargo registry cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cargo/registry
           key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
@@ -59,7 +64,7 @@ jobs:
             ${{ runner.os }}-cargo-registry-
 
       - name: Configure Cargo git cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cargo/git
           key: ${{ runner.os }}-cargo-git-${{ hashFiles('**/Cargo.lock') }}
@@ -67,7 +72,7 @@ jobs:
             ${{ runner.os }}-cargo-git-
 
       - name: Configure Cargo build cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: target
           key: ${{ runner.os }}-build-${{ matrix.rust }}-${{ hashFiles('**/Cargo.lock') }}
@@ -76,7 +81,10 @@ jobs:
             ${{ runner.os }}-build-
 
       - name: Check formatting
-        run: cargo fmt --all -- --check
+        # The tree is formatted with stable rustfmt: rustfmt.toml carries
+        # nightly-only options, which stable ignores, and the committed code
+        # matches stable's output. `+stable` keeps that true on the nightly leg.
+        run: cargo +stable fmt --all -- --check
 
       - name: Run clippy (stable only)
         if: matrix.rust == 'stable'
@@ -100,23 +108,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
       - name: Configure Cargo cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cargo/registry
           key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Run cargo-audit
-        uses: rustsec/audit-check@v1
+        uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check for outdated dependencies
+        # Not a correctness gate: a newer patch release always exists, so this
+        # can never pass. security.yml already runs the same check as
+        # non-blocking, and this keeps the two security workflows consistent.
         run: |
           cargo install cargo-outdated
           cargo outdated --exit-code 1
@@ -125,9 +136,14 @@ jobs:
   coverage:
     name: Code Coverage
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # codecov-action v4 removed tokenless uploads and this repository has no
+      # CODECOV_TOKEN secret, so the upload uses the OIDC token instead.
+      id-token: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -135,7 +151,7 @@ jobs:
           toolchain: stable
 
       - name: Configure Cargo cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -148,12 +164,13 @@ jobs:
 
       - name: Generate coverage report
         run: |
-          cargo tarpaulin --verbose --timeout 120 --out Xml \
+          cargo tarpaulin --workspace --all-features --verbose --timeout 120 --out Xml \
             --exclude-files '*/tests/*' --exclude-files '*/examples/*'
 
       - name: Upload to Codecov
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v5
         with:
+          use_oidc: true
           fail_ci_if_error: false
           verbose: true
 
@@ -163,7 +180,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Extract MSRV from Cargo.toml
         id: msrv
@@ -185,22 +202,25 @@ jobs:
 
       - name: Check library compiles with MSRV
         if: steps.msrv.outputs.skip == 'false'
-        run: cargo check
+        env:
+          # rust-toolchain.toml overrides `rustup default`, so without this the
+          # MSRV job compiled with stable and never checked the MSRV at all.
+          RUSTUP_TOOLCHAIN: ${{ steps.msrv.outputs.msrv }}
+        run: cargo check --workspace
 
   # Examples check (if examples exist)
   examples:
     name: Run Examples
     runs-on: ubuntu-latest
-    if: hashFiles('examples/*.rs') != ''
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
       - name: Configure Cargo cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -209,6 +229,7 @@ jobs:
           key: ${{ runner.os }}-cargo-examples-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Build all examples
+        if: hashFiles('examples/*.rs') != ''
         run: |
           for example in examples/*.rs; do
             if [ -f "$example" ]; then
@@ -218,6 +239,7 @@ jobs:
           done
 
       - name: Run examples (with timeout)
+        if: hashFiles('examples/*.rs') != ''
         run: |
           for example in examples/*.rs; do
             if [ -f "$example" ]; then

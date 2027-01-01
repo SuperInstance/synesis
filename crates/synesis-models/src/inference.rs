@@ -274,7 +274,7 @@ impl ModelPool {
         if loaded_count >= self.max_loaded {
             // Find LRU model to unload
             // TODO: Implement proper LRU tracking
-            for (_, model) in models.iter_mut() {
+            for model in models.values_mut() {
                 if model.is_loaded() {
                     model.unload();
                     break;

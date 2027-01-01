@@ -33,10 +33,16 @@ jobs:
           # Nightly on Linux (for cutting-edge features)
           - os: ubuntu-latest
             rust: nightly
+    env:
+      # rust-toolchain.toml pins this repo to stable and silently overrides
+      # `rustup default`, so without this every matrix leg - including the
+      # nightly one - actually ran stable. RUSTUP_TOOLCHAIN wins over the
+      # toolchain file, so the label now matches what runs.
+      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -45,7 +51,7 @@ jobs:
           components: rustfmt, clippy
 
       - name: Cache dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -57,7 +63,7 @@ jobs:
             ${{ runner.os }}-cargo-
 
       - name: Cache Rust build
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: target
           key: ${{ runner.os }}-build-${{ matrix.rust }}-${{ hashFiles('**/Cargo.lock') }}
@@ -66,9 +72,15 @@ jobs:
             ${{ runner.os }}-build-
 
       - name: Check formatting
-        run: cargo fmt --all -- --check
+        # The tree is formatted with stable rustfmt: rustfmt.toml carries
+        # nightly-only options, which stable ignores, and the committed code
+        # matches stable's output. `+stable` keeps that true on the nightly leg.
+        run: cargo +stable fmt --all -- --check
 
       - name: Run clippy
+        # Clippy lints churn between releases, so the lint gate runs on the
+        # stable toolchain only - the same scoping ci-template.yml uses.
+        if: matrix.rust == 'stable'
         run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: Run tests
@@ -83,9 +95,14 @@ jobs:
   coverage:
     name: Code Coverage
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # codecov-action v4 removed tokenless uploads and this repository has no
+      # CODECOV_TOKEN secret, so the upload uses the OIDC token instead.
+      id-token: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -99,8 +116,9 @@ jobs:
         run: cargo tarpaulin --workspace --all-features --verbose --timeout 120 --out Xml
 
       - name: Upload to codecov.io
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v5
         with:
+          use_oidc: true
           fail_ci_if_error: true
 
   benchmarks:
@@ -109,7 +127,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -117,7 +135,7 @@ jobs:
           toolchain: stable
 
       - name: Cache dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -133,14 +151,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      - name: Read MSRV from Cargo.toml
+        id: msrv
+        run: |
+          MSRV=$(grep -oP 'rust-version\s*=\s*"\K[^"]+' Cargo.toml | head -1)
+          if [ -z "$MSRV" ]; then
+            echo "::error::No rust-version declared in Cargo.toml"
+            exit 1
+          fi
+          echo "msrv=$MSRV" >> $GITHUB_OUTPUT
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.75.0" # MSRV from Cargo.toml
+          toolchain: ${{ steps.msrv.outputs.msrv }}
 
       - name: Check workspace compiles with MSRV
+        env:
+          # rust-toolchain.toml overrides `rustup default`, so without this the
+          # MSRV job compiled with stable and never checked the MSRV at all.
+          RUSTUP_TOOLCHAIN: ${{ steps.msrv.outputs.msrv }}
         run: cargo check --workspace
 
   success:

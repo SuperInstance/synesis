@@ -10,7 +10,10 @@
 fn test_tunnel_state_initialization() {
     let sm = synesis_cloud::tunnel::state::ConnectionStateMachine::new();
 
-    assert!(matches!(sm.current(), synesis_cloud::tunnel::TunnelState::Disconnected));
+    assert!(matches!(
+        sm.current(),
+        synesis_cloud::tunnel::TunnelState::Disconnected
+    ));
 }
 
 #[test]
@@ -69,11 +72,16 @@ fn test_error_from_io() {
 fn test_billing_calculation() {
     use synesis_cloud::billing::client::BillingClient;
 
-    let client = BillingClient::new("test-key".to_string(), synesis_cloud::billing::types::BillingTier::Free {
-        monthly_limit_cents: 1000,
-    });
+    let client = BillingClient::new(
+        "test-key".to_string(),
+        synesis_cloud::billing::types::BillingTier::Free {
+            monthly_limit_cents: 1000,
+        },
+    );
 
-    let cost = client.calculate_cost("claude-sonnet", 10_000, 5_000).unwrap();
+    let cost = client
+        .calculate_cost("claude-sonnet", 10_000, 5_000)
+        .unwrap();
 
     assert_eq!(cost.base_cost_cents, 11);
     assert_eq!(cost.markup_cents, 0);
@@ -152,7 +160,7 @@ async fn test_lora_hotswap_duplicate_error() {
 
 #[test]
 fn test_collaborator_create_invite() {
-    use synesis_cloud::collaborator::{CollaboratorClient, InviteRequest, CollaboratorRole};
+    use synesis_cloud::collaborator::{CollaboratorClient, CollaboratorRole, InviteRequest};
 
     let client = CollaboratorClient::new();
 
@@ -203,17 +211,21 @@ async fn test_streaming_response_collect() {
     let (tx, rx) = mpsc::channel(100);
 
     tokio::spawn(async move {
-        let _ = tx.send(StreamChunk {
-            content: "Hello".to_string(),
-            sequence: 0,
-            is_final: false,
-        }).await;
+        let _ = tx
+            .send(StreamChunk {
+                content: "Hello".to_string(),
+                sequence: 0,
+                is_final: false,
+            })
+            .await;
 
-        let _ = tx.send(StreamChunk {
-            content: " World".to_string(),
-            sequence: 1,
-            is_final: true,
-        }).await;
+        let _ = tx
+            .send(StreamChunk {
+                content: " World".to_string(),
+                sequence: 1,
+                is_final: true,
+            })
+            .await;
     });
 
     let stream = StreamingResponse::new(rx);

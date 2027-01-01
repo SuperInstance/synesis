@@ -76,7 +76,7 @@ impl ReconnectManager {
         // Exponential backoff
         self.current_delay = std::cmp::min(
             Duration::from_secs_f32(
-                self.current_delay.as_secs_f32() * self.config.backoff_multiplier
+                self.current_delay.as_secs_f32() * self.config.backoff_multiplier,
             ),
             self.config.max_delay,
         );
@@ -116,7 +116,7 @@ pub fn spawn_reconnect_task(
             match state {
                 TunnelState::Connected { .. } => {
                     manager.reset();
-                }
+                },
                 TunnelState::Reconnecting { .. } | TunnelState::Failed { .. } => {
                     if manager.wait_for_retry().await {
                         // Attempt reconnection
@@ -124,10 +124,10 @@ pub fn spawn_reconnect_task(
                             Ok(_) => {
                                 tracing::info!("Reconnection successful");
                                 manager.reset();
-                            }
+                            },
                             Err(e) => {
                                 tracing::warn!("Reconnection failed: {}", e);
-                            }
+                            },
                         }
                     } else {
                         // Max attempts reached, transition to failed
@@ -136,8 +136,8 @@ pub fn spawn_reconnect_task(
                             at: std::time::Instant::now(),
                         });
                     }
-                }
-                _ => {}
+                },
+                _ => {},
             }
         }
     })

@@ -32,7 +32,6 @@
 #[derive(Debug, thiserror::Error)]
 pub enum SynesisError {
     // ==================== Database Errors ====================
-
     /// Failed to connect to database
     #[error("Database connection failed: {0}")]
     DatabaseConnection(String),
@@ -46,7 +45,6 @@ pub enum SynesisError {
     Sqlite(#[from] rusqlite::Error),
 
     // ==================== Model Errors ====================
-
     /// Model file not found
     #[error("Model not found: {0}")]
     ModelNotFound(String),
@@ -76,7 +74,6 @@ pub enum SynesisError {
     InsufficientResources(String),
 
     // ==================== Configuration Errors ====================
-
     /// Failed to parse configuration
     #[error("Config parse error: {0}")]
     ConfigParse(String),
@@ -90,7 +87,6 @@ pub enum SynesisError {
     InvalidConfigValue(String),
 
     // ==================== Network Errors ====================
-
     /// Network connection failed
     #[error("Network connection failed: {0}")]
     NetworkConnection(String),
@@ -104,7 +100,6 @@ pub enum SynesisError {
     HttpError(#[from] reqwest::Error),
 
     // ==================== Privacy Errors ====================
-
     /// Pattern compilation failed (regex)
     #[error("Pattern compilation failed: {0}")]
     PatternError(String),
@@ -122,7 +117,6 @@ pub enum SynesisError {
     TokenNotFound(String),
 
     // ==================== Knowledge Errors ====================
-
     /// Document not found in knowledge vault
     #[error("Document not found: {0}")]
     DocumentNotFound(String),
@@ -148,7 +142,6 @@ pub enum SynesisError {
     WatchError(String),
 
     // ==================== Consensus Errors ====================
-
     /// Consensus not reached after max rounds
     #[error("Consensus not reached after {rounds} rounds")]
     NoConsensus { rounds: u8 },
@@ -170,7 +163,6 @@ pub enum SynesisError {
     ConsensusError(String),
 
     // ==================== File I/O Errors ====================
-
     /// File not found
     #[error("File not found: {0}")]
     FileNotFound(String),
@@ -188,7 +180,6 @@ pub enum SynesisError {
     IoError(#[from] std::io::Error),
 
     // ==================== Generic Errors ====================
-
     /// Generic internal error
     #[error("Internal error: {0}")]
     Internal(String),
@@ -231,30 +222,20 @@ impl From<tokio::task::JoinError> for SynesisError {
 impl From<synesis_knowledge::KnowledgeError> for SynesisError {
     fn from(err: synesis_knowledge::KnowledgeError) -> Self {
         match err {
-            synesis_knowledge::KnowledgeError::NotFound(msg) => {
-                SynesisError::DocumentNotFound(msg)
-            }
+            synesis_knowledge::KnowledgeError::NotFound(msg) => SynesisError::DocumentNotFound(msg),
             synesis_knowledge::KnowledgeError::InvalidFormat(msg) => {
                 SynesisError::InvalidDocumentFormat(msg)
-            }
+            },
             synesis_knowledge::KnowledgeError::EmbeddingError(msg) => {
                 SynesisError::EmbeddingError(msg)
-            }
+            },
             synesis_knowledge::KnowledgeError::DatabaseError(msg) => {
                 SynesisError::DatabaseQuery(msg)
-            }
-            synesis_knowledge::KnowledgeError::IoError(err) => {
-                SynesisError::IoError(err)
-            }
-            synesis_knowledge::KnowledgeError::SqliteError(err) => {
-                SynesisError::Sqlite(err)
-            }
-            synesis_knowledge::KnowledgeError::WatchError(msg) => {
-                SynesisError::WatchError(msg)
-            }
-            synesis_knowledge::KnowledgeError::Internal(msg) => {
-                SynesisError::Internal(msg)
-            }
+            },
+            synesis_knowledge::KnowledgeError::IoError(err) => SynesisError::IoError(err),
+            synesis_knowledge::KnowledgeError::SqliteError(err) => SynesisError::Sqlite(err),
+            synesis_knowledge::KnowledgeError::WatchError(msg) => SynesisError::WatchError(msg),
+            synesis_knowledge::KnowledgeError::Internal(msg) => SynesisError::Internal(msg),
         }
     }
 }
@@ -262,21 +243,11 @@ impl From<synesis_knowledge::KnowledgeError> for SynesisError {
 impl From<privox::PrivacyError> for SynesisError {
     fn from(err: privox::PrivacyError) -> Self {
         match err {
-            privox::PrivacyError::PatternError(msg) => {
-                SynesisError::PatternError(msg)
-            }
-            privox::PrivacyError::VaultError(msg) => {
-                SynesisError::TokenVaultError(msg)
-            }
-            privox::PrivacyError::TokenNotFound(msg) => {
-                SynesisError::TokenNotFound(msg)
-            }
-            privox::PrivacyError::DatabaseError(err) => {
-                SynesisError::Sqlite(err)
-            }
-            privox::PrivacyError::Internal(msg) => {
-                SynesisError::Internal(msg)
-            }
+            privox::PrivacyError::PatternError(msg) => SynesisError::PatternError(msg),
+            privox::PrivacyError::VaultError(msg) => SynesisError::TokenVaultError(msg),
+            privox::PrivacyError::TokenNotFound(msg) => SynesisError::TokenNotFound(msg),
+            privox::PrivacyError::DatabaseError(err) => SynesisError::Sqlite(err),
+            privox::PrivacyError::Internal(msg) => SynesisError::Internal(msg),
         }
     }
 }
@@ -284,39 +255,31 @@ impl From<privox::PrivacyError> for SynesisError {
 impl From<synesis_models::ModelError> for SynesisError {
     fn from(err: synesis_models::ModelError) -> Self {
         match err {
-            synesis_models::ModelError::NotFound(msg) => {
-                SynesisError::ModelNotFound(msg)
-            }
-            synesis_models::ModelError::NotLoaded(msg) => {
-                SynesisError::ModelUnavailable(msg)
-            }
-            synesis_models::ModelError::InvalidPath(msg) => {
-                SynesisError::InvalidPath(msg)
-            }
-            synesis_models::ModelError::DownloadFailed(msg) => {
-                SynesisError::NetworkConnection(msg)
-            }
-            synesis_models::ModelError::ChecksumMismatch { model, expected, actual } => {
-                SynesisError::ChecksumMismatch { model, expected, actual }
-            }
+            synesis_models::ModelError::NotFound(msg) => SynesisError::ModelNotFound(msg),
+            synesis_models::ModelError::NotLoaded(msg) => SynesisError::ModelUnavailable(msg),
+            synesis_models::ModelError::InvalidPath(msg) => SynesisError::InvalidPath(msg),
+            synesis_models::ModelError::DownloadFailed(msg) => SynesisError::NetworkConnection(msg),
+            synesis_models::ModelError::ChecksumMismatch {
+                model,
+                expected,
+                actual,
+            } => SynesisError::ChecksumMismatch {
+                model,
+                expected,
+                actual,
+            },
             synesis_models::ModelError::InsufficientResources(msg) => {
                 SynesisError::InsufficientResources(msg)
-            }
+            },
             synesis_models::ModelError::InferenceError(msg) => {
                 SynesisError::ModelInferenceFailed(msg)
-            }
+            },
             synesis_models::ModelError::HardwareError(msg) => {
                 SynesisError::Internal(format!("Hardware error: {}", msg))
-            }
-            synesis_models::ModelError::IoError(err) => {
-                SynesisError::IoError(err)
-            }
-            synesis_models::ModelError::HttpError(err) => {
-                SynesisError::HttpError(err)
-            }
-            synesis_models::ModelError::Internal(msg) => {
-                SynesisError::Internal(msg)
-            }
+            },
+            synesis_models::ModelError::IoError(err) => SynesisError::IoError(err),
+            synesis_models::ModelError::HttpError(err) => SynesisError::HttpError(err),
+            synesis_models::ModelError::Internal(msg) => SynesisError::Internal(msg),
         }
     }
 }
@@ -332,85 +295,85 @@ impl SynesisError {
                     "Model '{}' not found.\n  → Run 'synesis model list' to see available models\n  → Run 'synesis model download {}' to download it",
                     model, model
                 )
-            }
+            },
             SynesisError::FileNotFound(path) => {
                 format!(
                     "File not found: {}.\n  → Please check the file path\n  → Ensure the file exists\n  → Run 'synesis init' if this is your first time",
                     path
                 )
-            }
+            },
             SynesisError::PermissionDenied(path) => {
                 format!(
                     "Permission denied: {}.\n  → Please check file permissions\n  → Try running with appropriate permissions\n  → Check file ownership: ls -l {}",
                     path, path
                 )
-            }
+            },
             SynesisError::NetworkConnection(msg) => {
                 format!(
                     "Network error: {}.\n  → Please check your internet connection\n  → Try 'synesis cloud ping' to test connectivity\n  → Check firewall settings if problem persists",
                     msg
                 )
-            }
+            },
             SynesisError::NetworkTimeout(msg) => {
                 format!(
                     "Network timeout: {}.\n  → Request took too long to complete\n  → Try again later or check network speed\n  → Consider using a smaller model",
                     msg
                 )
-            }
+            },
             SynesisError::InsufficientResources(msg) => {
                 format!(
                     "Insufficient system resources: {}.\n  → Consider using a smaller model\n  → Close other applications\n  → Check available memory: free -h",
                     msg
                 )
-            }
+            },
             SynesisError::ConfigParse(msg) => {
                 format!(
                     "Configuration parse error: {}.\n  → Check config file syntax\n  → Run 'synesis config edit' to fix\n  → Reset with 'synesis config reset'",
                     msg
                 )
-            }
+            },
             SynesisError::ConfigValidation(msg) => {
                 format!(
                     "Configuration validation failed: {}.\n  → Invalid configuration value\n  → Run 'synesis config get' to review\n  → Edit with 'synesis config edit'",
                     msg
                 )
-            }
+            },
             SynesisError::NoConsensus { rounds } => {
                 format!(
                     "Consensus not reached after {} rounds.\n  → Agents could not agree on a response\n  → Try rephrasing your query\n  → Use --cloud to escalate to more powerful models\n  → Adjust threshold: export SYNESIS_CONSENSUS_THRESHOLD=0.75",
                     rounds
                 )
-            }
+            },
             SynesisError::EthosVeto { reason } => {
                 format!(
                     "Response vetoed by Ethos agent: {}.\n  → Response was deemed unsafe or inaccurate\n  → Try rephrasing your request\n  → Check for factual errors\n  → Ensure request follows safety guidelines",
                     reason
                 )
-            }
+            },
             SynesisError::DocumentNotFound(doc) => {
                 format!(
                     "Document not found: {}.\n  → Document may not be indexed\n  → Run 'synesis knowledge list' to see indexed documents\n  → Index with 'synesis knowledge index <path>'",
                     doc
                 )
-            }
+            },
             SynesisError::IndexingFailed(msg) => {
                 format!(
                     "Document indexing failed: {}.\n  → Check document format\n  → Ensure file is readable\n  → Supported formats: PDF, TXT, MD, RS, PY, JS, TS",
                     msg
                 )
-            }
+            },
             SynesisError::EmbeddingError(msg) => {
                 format!(
                     "Embedding generation failed: {}.\n  → Model may not be loaded\n  → Check model availability\n  → Ensure sufficient system resources",
                     msg
                 )
-            }
+            },
             SynesisError::TokenNotFound(token) => {
                 format!(
                     "Token not found: {}.\n  → Session may have expired\n  → Tokens are cleared after each session\n  → This is normal and expected for privacy",
                     token
                 )
-            }
+            },
             _ => self.to_string(),
         }
     }
@@ -440,10 +403,18 @@ impl SynesisError {
     /// Get suggested recovery commands for this error
     pub fn recovery_commands(&self) -> Vec<&'static str> {
         match self {
-            SynesisError::ModelNotFound(_) => vec!["synesis model list", "synesis model download <model>"],
-            SynesisError::NetworkConnection(_) => vec!["synesis cloud ping", "ping -c 3 api.superinstance.ai"],
-            SynesisError::ConfigValidation(_) => vec!["synesis config edit", "synesis config reset"],
-            SynesisError::DocumentNotFound(_) => vec!["synesis knowledge list", "synesis knowledge index <path>"],
+            SynesisError::ModelNotFound(_) => {
+                vec!["synesis model list", "synesis model download <model>"]
+            },
+            SynesisError::NetworkConnection(_) => {
+                vec!["synesis cloud ping", "ping -c 3 api.superinstance.ai"]
+            },
+            SynesisError::ConfigValidation(_) => {
+                vec!["synesis config edit", "synesis config reset"]
+            },
+            SynesisError::DocumentNotFound(_) => {
+                vec!["synesis knowledge list", "synesis knowledge index <path>"]
+            },
             SynesisError::NoConsensus { .. } => vec![
                 "export SYNESIS_CONSENSUS_THRESHOLD=0.75",
                 "synesis ask --cloud \"<query>\"",

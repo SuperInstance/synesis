@@ -7,7 +7,7 @@
 [![Security](https://github.com/SuperInstance/Tripartite1/actions/workflows/security.yml/badge.svg)](https://github.com/SuperInstance/Tripartite1/actions/workflows/security.yml)
 [![codecov](https://codecov.io/gh/SuperInstance/Tripartite1/branch/main/graph/badge.svg)](https://codecov.io/gh/SuperInstance/Tripartite1)
 [![License](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-blue.svg)](LICENSE-APACHE)
-[![Rust Version](https://img.shields.io/badge/rust-1.75%2B-orange.svg)](https://www.rust-lang.org/)
+[![Rust Version](https://img.shields.io/badge/rust-1.89%2B-orange.svg)](https://www.rust-lang.org/)
 [![Phase](https://img.shields.io/badge/phase-2%20%7C%20Cloud%20Mesh-brightgreen.svg)](phases/PHASE_2_DETAILED_ROADMAP.md)
 [![Tests](https://img.shields.io/badge/tests-298%2F298-brightgreen.svg)](https://github.com/SuperInstance/Tripartite1)
 
@@ -45,7 +45,7 @@ Three specialized agents collaborate on every query:
 
 ### Prerequisites
 
-- **Rust** 1.75+ ([install via rustup](https://rustup.rs/))
+- **Rust** 1.89+ ([install via rustup](https://rustup.rs/))
 - **C compiler** and OpenSSL headers
 - **8GB RAM** minimum (16GB recommended)
 

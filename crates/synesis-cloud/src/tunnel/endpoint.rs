@@ -2,7 +2,7 @@
 
 use crate::error::{CloudError, CloudResult};
 use crate::tunnel::tls::create_tls_config;
-use quinn::{Endpoint, Connection};
+use quinn::{Connection, Endpoint};
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
@@ -16,25 +16,26 @@ use std::time::Duration;
 ///
 /// # Returns
 /// * Configured QUIC endpoint
-pub fn create_endpoint(
-    cert_path: &Path,
-    key_path: &Path,
-) -> CloudResult<Endpoint> {
+pub fn create_endpoint(cert_path: &Path, key_path: &Path) -> CloudResult<Endpoint> {
     // Create TLS config
     let tls_config = create_tls_config(cert_path, key_path)?;
 
     // Configure QUIC transport
     let mut transport = quinn::TransportConfig::default();
     transport.keep_alive_interval(Some(Duration::from_secs(10)));
-    transport.max_idle_timeout(Some(Duration::from_secs(60).try_into()
-        .map_err(|e| CloudError::other(format!("Invalid duration: {}", e)))?));
+    transport.max_idle_timeout(Some(
+        Duration::from_secs(60)
+            .try_into()
+            .map_err(|e| CloudError::other(format!("Invalid duration: {}", e)))?,
+    ));
 
     // Build QUIC client config
     let mut client_config = quinn::ClientConfig::new(tls_config);
     client_config.transport_config(Arc::new(transport));
 
     // Bind to random local port
-    let bind_addr: SocketAddr = "0.0.0.0:0".parse()
+    let bind_addr: SocketAddr = "0.0.0.0:0"
+        .parse()
         .map_err(|e| CloudError::other(format!("Invalid bind address: {}", e)))?;
     let mut endpoint = Endpoint::client(bind_addr)
         .map_err(|e| CloudError::tunnel_connection(format!("Failed to create endpoint: {}", e)))?;
@@ -85,7 +86,8 @@ async fn resolve_dns(url: &str) -> CloudResult<SocketAddr> {
     let parsed = url::Url::parse(url)
         .map_err(|e| CloudError::tunnel_connection(format!("Invalid URL: {}", e)))?;
 
-    let host = parsed.host_str()
+    let host = parsed
+        .host_str()
         .ok_or_else(|| CloudError::tunnel_connection("No host in URL"))?;
 
     let port = parsed.port().unwrap_or(443);
@@ -110,9 +112,7 @@ mod tests {
     fn test_resolve_dns() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
 
-        let result = runtime.block_on(async {
-            resolve_dns("https://example.com:443").await
-        });
+        let result = runtime.block_on(async { resolve_dns("https://example.com:443").await });
 
         // Should resolve example.com
         assert!(result.is_ok());
@@ -124,9 +124,7 @@ mod tests {
     fn test_invalid_url() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
 
-        let result = runtime.block_on(async {
-            resolve_dns("not-a-url").await
-        });
+        let result = runtime.block_on(async { resolve_dns("not-a-url").await });
 
         assert!(result.is_err());
     }

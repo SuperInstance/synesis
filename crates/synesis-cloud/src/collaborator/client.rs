@@ -2,10 +2,10 @@
 //!
 //! Manages project collaboration and handovers
 
-use crate::error::{CloudError, CloudResult};
 use crate::collaborator::types::{
-    InviteRequest, Invite, GuestSession, HandoverRequest, Handover, HandoverState,
+    GuestSession, Handover, HandoverRequest, HandoverState, Invite, InviteRequest,
 };
+use crate::error::{CloudError, CloudResult};
 use uuid::Uuid;
 
 /// Collaborator client
@@ -25,8 +25,7 @@ impl CollaboratorClient {
         let token = Uuid::new_v4().to_string();
         let url = format!("https://superinstance.ai/invite/{}", token);
 
-        let expires_at = chrono::Utc::now()
-            + chrono::Duration::hours(request.expires_hours as i64);
+        let expires_at = chrono::Utc::now() + chrono::Duration::hours(request.expires_hours as i64);
 
         Ok(Invite {
             token,
@@ -51,8 +50,7 @@ impl CollaboratorClient {
     pub fn initiate_handover(&self, request: HandoverRequest) -> CloudResult<Handover> {
         let token = Uuid::new_v4().to_string();
 
-        let expires_at = chrono::Utc::now()
-            + chrono::Duration::days(7); // 7 days to accept
+        let expires_at = chrono::Utc::now() + chrono::Duration::days(7); // 7 days to accept
 
         Ok(Handover {
             token,

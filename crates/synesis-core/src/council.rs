@@ -319,12 +319,9 @@ impl Council {
             manifest.set_ethos_result(ethos_response.content.clone(), ethos_response.confidence);
 
             // === PHASE 4: Evaluate Consensus ===
-            let result = self.consensus.evaluate(
-                &pathos_response,
-                &logos_response,
-                &ethos_response,
-                round,
-            );
+            let result =
+                self.consensus
+                    .evaluate(&pathos_response, &logos_response, &ethos_response, round);
 
             match result {
                 ConsensusResult::Reached {
@@ -578,4 +575,3 @@ mod tests {
         assert!(response.confidence > 0.0);
     }
 }
-

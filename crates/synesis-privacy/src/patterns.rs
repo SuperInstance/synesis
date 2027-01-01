@@ -23,7 +23,7 @@
 //! Patterns are compiled once at startup using `once_cell::sync::Lazy` and cached globally.
 //! This provides:
 //! - Zero compilation cost after first use
-//! - Memory-efficient sharing (Arc<Regex> for all Pattern instances)
+//! - Memory-efficient sharing (`Arc<Regex>` for all Pattern instances)
 //! - Thread-safe access without locking
 //!
 //! # Pattern Matching Algorithm
@@ -125,7 +125,7 @@ static COMPILED_BUILTIN_PATTERNS: Lazy<Vec<Pattern>> = Lazy::new(|| {
 
     // Sort by priority (highest first)
     let mut sorted_patterns = patterns;
-    sorted_patterns.sort_by(|a, b| b.priority.cmp(&a.priority));
+    sorted_patterns.sort_by_key(|a| std::cmp::Reverse(a.priority));
     sorted_patterns
 });
 
@@ -614,7 +614,7 @@ impl PatternSet {
     pub fn add(&mut self, pattern: Pattern) {
         self.patterns.push(pattern);
         // Sort by priority (highest first)
-        self.patterns.sort_by(|a, b| b.priority.cmp(&a.priority));
+        self.patterns.sort_by_key(|a| std::cmp::Reverse(a.priority));
     }
 
     /// Add a custom pattern
@@ -800,9 +800,10 @@ mod tests {
         let pattern = BuiltinPatterns::slack_token().unwrap();
 
         // Example slack-like tokens used to test pattern matching (NOT real tokens)
-        assert!(pattern
-            .is_match("slack_token=EXAMPLE-BOT-TOKEN-FOR-TESTING-ONLY-12345"));
-        assert!(pattern.is_match("SLACK-TOKEN: EXAMPLE-USER-TOKEN-FOR-TESTING-ONLY-LONG-STRING-HERE"));
+        assert!(pattern.is_match("slack_token=EXAMPLE-BOT-TOKEN-FOR-TESTING-ONLY-12345"));
+        assert!(
+            pattern.is_match("SLACK-TOKEN: EXAMPLE-USER-TOKEN-FOR-TESTING-ONLY-LONG-STRING-HERE")
+        );
     }
 
     #[test]

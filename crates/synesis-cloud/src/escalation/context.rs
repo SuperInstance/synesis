@@ -3,8 +3,7 @@
 //! Builder pattern for constructing EscalationContext
 
 use crate::escalation::types::{
-    EscalationContext, KnowledgeChunk, Message, UserPreferences,
-    Verbosity, Tone,
+    EscalationContext, KnowledgeChunk, Message, Tone, UserPreferences, Verbosity,
 };
 
 /// Builder for EscalationContext
@@ -124,7 +123,10 @@ mod tests {
             .add_constraint("Use safe Rust")
             .build();
 
-        assert_eq!(context.pathos_framing, Some("User wants code help".to_string()));
+        assert_eq!(
+            context.pathos_framing,
+            Some("User wants code help".to_string())
+        );
         assert_eq!(context.conversation_history.len(), 1);
         assert_eq!(context.constraints.len(), 1);
     }
@@ -137,9 +139,7 @@ mod tests {
             relevance: 0.95,
         };
 
-        let context = EscalationContextBuilder::new()
-            .add_knowledge(chunk)
-            .build();
+        let context = EscalationContextBuilder::new().add_knowledge(chunk).build();
 
         assert_eq!(context.local_knowledge.len(), 1);
         assert_eq!(context.local_knowledge[0].source, "doc.txt");

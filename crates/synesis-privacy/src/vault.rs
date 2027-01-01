@@ -193,26 +193,36 @@ impl TokenVault {
     pub fn store(&self, category: &str, original: &str, session_id: &str) -> PrivacyResult<String> {
         // Validate category
         if category.is_empty() {
-            return Err(PrivacyError::Internal("Category cannot be empty".to_string()));
+            return Err(PrivacyError::Internal(
+                "Category cannot be empty".to_string(),
+            ));
         }
 
         if category.len() > MAX_CATEGORY_LENGTH {
-            return Err(PrivacyError::Internal(format!("Category too long (max {} chars)", MAX_CATEGORY_LENGTH)));
+            return Err(PrivacyError::Internal(format!(
+                "Category too long (max {} chars)",
+                MAX_CATEGORY_LENGTH
+            )));
         }
 
         if !category.chars().all(|c| c.is_alphanumeric() || c == '_') {
             return Err(PrivacyError::Internal(
-                "Category must contain only alphanumeric characters and underscores".to_string()
+                "Category must contain only alphanumeric characters and underscores".to_string(),
             ));
         }
 
         // Validate session_id
         if session_id.is_empty() {
-            return Err(PrivacyError::Internal("Session ID cannot be empty".to_string()));
+            return Err(PrivacyError::Internal(
+                "Session ID cannot be empty".to_string(),
+            ));
         }
 
         if session_id.len() > MAX_SESSION_ID_LENGTH {
-            return Err(PrivacyError::Internal(format!("Session ID too long (max {} chars)", MAX_SESSION_ID_LENGTH)));
+            return Err(PrivacyError::Internal(format!(
+                "Session ID too long (max {} chars)",
+                MAX_SESSION_ID_LENGTH
+            )));
         }
 
         let conn = self
@@ -272,7 +282,7 @@ impl TokenVault {
                 );
                 // Attempt to recover by taking the lock
                 poisoned.into_inner()
-            }
+            },
         };
 
         debug!(%token, "Retrieving token from vault");

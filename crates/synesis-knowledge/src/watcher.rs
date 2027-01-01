@@ -260,7 +260,7 @@ impl FileWatcher {
                     },
                     Err(_) => {
                         // No events, continue
-                    }
+                    },
                 }
 
                 // Debounce: process pending after delay
@@ -299,7 +299,10 @@ impl FileWatcher {
                                     if let Err(e) =
                                         command_tx.try_send(IndexCommand::IndexFile(path.clone()))
                                     {
-                                        error!("Failed to send index command for {:?}: {}", path, e);
+                                        error!(
+                                            "Failed to send index command for {:?}: {}",
+                                            path, e
+                                        );
                                     } else {
                                         debug!("Sent index command for changed file: {:?}", path);
                                     }
@@ -308,7 +311,7 @@ impl FileWatcher {
                             Err(e) => {
                                 debug!("Failed to compute checksum for {:?}: {} (file may have been deleted)", path, e);
                                 // File might have been deleted, that's ok
-                            }
+                            },
                         }
                     }
                 }

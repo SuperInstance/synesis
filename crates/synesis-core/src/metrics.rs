@@ -90,7 +90,9 @@ impl Metrics {
 
     /// Record a successful query
     pub(crate) fn record_query_success(&self, duration: Duration) {
-        self.inner.queries_successful.fetch_add(1, Ordering::Relaxed);
+        self.inner
+            .queries_successful
+            .fetch_add(1, Ordering::Relaxed);
         let duration_ms = duration.as_millis() as u64;
         self.update_response_time(duration_ms);
     }
@@ -105,26 +107,41 @@ impl Metrics {
     /// Update response time metrics
     fn update_response_time(&self, duration_ms: u64) {
         // Update total
-        self.inner.total_response_time_ms.fetch_add(duration_ms, Ordering::Relaxed);
+        self.inner
+            .total_response_time_ms
+            .fetch_add(duration_ms, Ordering::Relaxed);
 
         // Update min and max using fetch_min/fetch_max (more efficient than compare_exchange loop)
-        self.inner.min_response_time_ms.fetch_min(duration_ms, Ordering::Relaxed);
-        self.inner.max_response_time_ms.fetch_max(duration_ms, Ordering::Relaxed);
+        self.inner
+            .min_response_time_ms
+            .fetch_min(duration_ms, Ordering::Relaxed);
+        self.inner
+            .max_response_time_ms
+            .fetch_max(duration_ms, Ordering::Relaxed);
     }
 
     /// Record consensus reached on a specific round
     pub fn record_consensus_reached(&self, round: u8) {
         match round {
             1 => {
-                let _ = self.inner.consensus_reached_first_round.fetch_add(1, Ordering::Relaxed);
-            }
+                let _ = self
+                    .inner
+                    .consensus_reached_first_round
+                    .fetch_add(1, Ordering::Relaxed);
+            },
             2 => {
-                let _ = self.inner.consensus_reached_second_round.fetch_add(1, Ordering::Relaxed);
-            }
+                let _ = self
+                    .inner
+                    .consensus_reached_second_round
+                    .fetch_add(1, Ordering::Relaxed);
+            },
             3 => {
-                let _ = self.inner.consensus_reached_third_round.fetch_add(1, Ordering::Relaxed);
-            }
-            _ => {}
+                let _ = self
+                    .inner
+                    .consensus_reached_third_round
+                    .fetch_add(1, Ordering::Relaxed);
+            },
+            _ => {},
         };
     }
 
@@ -160,17 +177,23 @@ impl Metrics {
 
     /// Record a search performed
     pub fn record_search_performed(&self) {
-        self.inner.searches_performed.fetch_add(1, Ordering::Relaxed);
+        self.inner
+            .searches_performed
+            .fetch_add(1, Ordering::Relaxed);
     }
 
     /// Record redactions performed
     pub fn record_redactions(&self, count: u64) {
-        self.inner.redactions_performed.fetch_add(count, Ordering::Relaxed);
+        self.inner
+            .redactions_performed
+            .fetch_add(count, Ordering::Relaxed);
     }
 
     /// Record tokens generated
     pub fn record_tokens_generated(&self, count: u64) {
-        self.inner.tokens_generated.fetch_add(count, Ordering::Relaxed);
+        self.inner
+            .tokens_generated
+            .fetch_add(count, Ordering::Relaxed);
     }
 
     /// Get current metrics as a snapshot
@@ -188,16 +211,25 @@ impl Metrics {
             } else {
                 0.0
             },
-            avg_response_time_ms: if queries_successful > 0 {
-                total_response_time_ms / queries_successful
-            } else {
-                0
-            },
+            // checked_div keeps the previous behaviour (no successful queries -> 0)
+            // while satisfying clippy::manual_checked_ops under `-D warnings`.
+            avg_response_time_ms: total_response_time_ms
+                .checked_div(queries_successful)
+                .unwrap_or(0),
             min_response_time_ms: self.inner.min_response_time_ms.load(Ordering::Relaxed),
             max_response_time_ms: self.inner.max_response_time_ms.load(Ordering::Relaxed),
-            consensus_reached_first_round: self.inner.consensus_reached_first_round.load(Ordering::Relaxed),
-            consensus_reached_second_round: self.inner.consensus_reached_second_round.load(Ordering::Relaxed),
-            consensus_reached_third_round: self.inner.consensus_reached_third_round.load(Ordering::Relaxed),
+            consensus_reached_first_round: self
+                .inner
+                .consensus_reached_first_round
+                .load(Ordering::Relaxed),
+            consensus_reached_second_round: self
+                .inner
+                .consensus_reached_second_round
+                .load(Ordering::Relaxed),
+            consensus_reached_third_round: self
+                .inner
+                .consensus_reached_third_round
+                .load(Ordering::Relaxed),
             consensus_failed: self.inner.consensus_failed.load(Ordering::Relaxed),
             ethos_vetoes: self.inner.ethos_vetoes.load(Ordering::Relaxed),
             pathos_timeouts: self.inner.pathos_timeouts.load(Ordering::Relaxed),
@@ -421,8 +453,8 @@ mod tests {
     /// multiple threads that all increment the same counter.
     #[test]
     fn test_concurrent_atomic_operations() {
-        use std::thread;
         use std::sync::atomic::{AtomicU64, Ordering};
+        use std::thread;
 
         let counter = Arc::new(AtomicU64::new(0));
         let mut handles = vec![];

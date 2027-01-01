@@ -93,7 +93,7 @@ pub mod watcher;
 
 pub use chunker::{Chunk, ChunkOptions, Chunker};
 pub use embeddings::{EmbeddingProvider, LocalEmbedder, PlaceholderEmbedder};
-pub use indexer::{DocumentIndexer, IndexCommand, IndexerConfig, IndexerHandle, IndexResult};
+pub use indexer::{DocumentIndexer, IndexCommand, IndexResult, IndexerConfig, IndexerHandle};
 pub use search::{SearchOptions, SearchResult, VectorSearch};
 pub use vault::{ChunkResult, Document, KnowledgeVault, VaultStats};
 pub use watcher::{FileWatcher, WatchConfig};

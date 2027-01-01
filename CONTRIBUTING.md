@@ -45,7 +45,7 @@ cargo fmt --check
 ### Prerequisites
 
 **Required:**
-- Rust 1.75+ (stable toolchain)
+- Rust 1.89+ (stable toolchain)
 - Git 2.30+
 - SQLite 3.35+
 
@@ -928,7 +928,7 @@ Before asking, please:
 > - Looked at other pattern implementations
 > - Searched issues for similar errors
 >
-> **Environment:** Rust 1.75, Ubuntu 22.04
+> **Environment:** Rust 1.89, Ubuntu 22.04
 >
 > Can someone help me understand what I'm missing?
 

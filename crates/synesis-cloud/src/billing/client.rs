@@ -26,7 +26,7 @@
 //! Uses `Arc<RwLock<LocalLedger>>` for concurrent access.
 //! Multiple readers can query balance simultaneously while writes are serialized.
 
-use crate::billing::types::{BillingTier, UsageEvent, Balance, LocalLedger};
+use crate::billing::types::{Balance, BillingTier, LocalLedger, UsageEvent};
 use crate::error::{CloudError, CloudResult};
 use std::sync::Arc;
 use tokio::sync::RwLock;
@@ -187,15 +187,21 @@ impl BillingClient {
 
         // Step 2: Calculate base cost in cents
         // Formula: (tokens / 1,000,000) * price_per_1m * 100
-        let input_cost = (tokens_in as f64 / TOKENS_PER_PRICING_UNIT as f64) * input_price_per_1m * CENTS_PER_DOLLAR;
-        let output_cost = (tokens_out as f64 / TOKENS_PER_PRICING_UNIT as f64) * output_price_per_1m * CENTS_PER_DOLLAR;
+        let input_cost = (tokens_in as f64 / TOKENS_PER_PRICING_UNIT as f64)
+            * input_price_per_1m
+            * CENTS_PER_DOLLAR;
+        let output_cost = (tokens_out as f64 / TOKENS_PER_PRICING_UNIT as f64)
+            * output_price_per_1m
+            * CENTS_PER_DOLLAR;
         let base_cost_cents = (input_cost + output_cost).round() as u32;
 
         // Step 3: Apply tier markup
         let (final_charge_cents, markup_cents) = {
             // Clone the tier for calculation (avoid holding lock across arithmetic)
             let tier = {
-                let ledger = self.ledger.try_read()
+                let ledger = self
+                    .ledger
+                    .try_read()
                     .map_err(|_| CloudError::other("Ledger is currently locked, please retry"))?;
                 ledger.tier.clone()
             };
@@ -204,17 +210,21 @@ impl BillingClient {
                 BillingTier::Free { .. } => {
                     // Free tier: no charge until quota depleted
                     (0, 0)
-                }
+                },
                 BillingTier::Managed { markup_percent } => {
                     // Managed tier: 3% markup on wholesale costs
-                    let markup = (base_cost_cents as f64 * markup_percent as f64 / 100.0).round() as u32;
+                    let markup =
+                        (base_cost_cents as f64 * markup_percent as f64 / 100.0).round() as u32;
                     (base_cost_cents.saturating_add(markup), markup)
-                }
-                BillingTier::Byok { licensing_percent, .. } => {
+                },
+                BillingTier::Byok {
+                    licensing_percent, ..
+                } => {
                     // BYOK tier: 30% licensing fee
-                    let licensing = (base_cost_cents as f64 * licensing_percent as f64 / 100.0).round() as u32;
+                    let licensing =
+                        (base_cost_cents as f64 * licensing_percent as f64 / 100.0).round() as u32;
                     (base_cost_cents.saturating_add(licensing), licensing)
-                }
+                },
             }
         };
 
@@ -255,7 +265,7 @@ impl BillingClient {
                     "Unknown model '{}'. Supported models: claude-opus, claude-sonnet, gpt4-turbo",
                     model
                 )))
-            }
+            },
         };
 
         Ok(pricing)
@@ -296,7 +306,9 @@ mod tests {
     fn make_test_client() -> BillingClient {
         BillingClient::new(
             "test-key".to_string(),
-            BillingTier::Managed { markup_percent: 3.0 },
+            BillingTier::Managed {
+                markup_percent: 3.0,
+            },
         )
     }
 
@@ -376,7 +388,9 @@ mod tests {
     fn test_billing_tier_free() {
         let client = BillingClient::new(
             "test-key".to_string(),
-            BillingTier::Free { monthly_limit_cents: 1000 },
+            BillingTier::Free {
+                monthly_limit_cents: 1000,
+            },
         );
 
         let calc = client.calculate_cost("claude-sonnet", 1000, 500).unwrap();

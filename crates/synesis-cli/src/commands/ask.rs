@@ -121,10 +121,7 @@ pub async fn run(args: AskArgs, config: &Config) -> anyhow::Result<()> {
 }
 
 /// Initialize the redactor with session context
-fn initialize_redactor(
-    _config: &Config,
-    _session_id: &str,
-) -> anyhow::Result<privox::Redactor> {
+fn initialize_redactor(_config: &Config, _session_id: &str) -> anyhow::Result<privox::Redactor> {
     use privox::{Redactor, RedactorConfig, TokenVault};
 
     // Create in-memory vault for this session
@@ -173,20 +170,14 @@ async fn run_council(
 }
 
 /// Reinflate tokens in the response
-fn reinflate_response(
-    response: &str,
-    _redactor: &mut privox::Redactor,
-) -> anyhow::Result<String> {
+fn reinflate_response(response: &str, _redactor: &mut privox::Redactor) -> anyhow::Result<String> {
     // For now, the response stays redacted since reinflate needs to access the vault
     // which is handled internally by the redactor
     Ok(response.to_string())
 }
 
 /// Clean up session tokens from vault
-fn cleanup_session(
-    redactor: &mut privox::Redactor,
-    session_id: &str,
-) -> anyhow::Result<()> {
+fn cleanup_session(redactor: &mut privox::Redactor, session_id: &str) -> anyhow::Result<()> {
     // Clear the in-memory vault after use
     redactor
         .clear_session(session_id)
@@ -217,11 +208,8 @@ mod tests {
     async fn test_redact_query_passthrough() {
         use privox::TokenVault;
         let vault = TokenVault::in_memory();
-        let mut redactor = privox::Redactor::new(
-            privox::RedactorConfig::default(),
-            vault.unwrap(),
-        )
-        .unwrap();
+        let mut redactor =
+            privox::Redactor::new(privox::RedactorConfig::default(), vault.unwrap()).unwrap();
         let session_id = "test-session";
         let (redacted, result) = redact_query("Hello world", &mut redactor, session_id).unwrap();
         assert_eq!(redacted, "Hello world");

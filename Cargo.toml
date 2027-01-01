@@ -18,6 +18,10 @@ exclude = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
+# Real minimum supported Rust version for this workspace.
+# The README used to claim 1.75, but a fresh dependency resolution pulls in
+# crates that require Rust >= 1.89 (uuid 1.30.1), so 1.75 could never build it.
+rust-version = "1.89"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/superinstance/synesis"
 authors = ["SuperInstance AI <dev@superinstance.ai>"]
@@ -94,8 +98,10 @@ synesis-models = { path = "crates/synesis-models" }
 synesis-knowledge = { path = "crates/synesis-knowledge" }
 synesis-cloud = { path = "crates/synesis-cloud" }
 
-# External crates (path dependencies during development)
-privox = { path = "privox" }
+# privox was extracted from crates/synesis-privacy into its own repo; that repo is
+# empty, so the workspace builds against the in-tree privacy crate under its
+# published name (STATUS.md: "synesis-privacy ... now published separately as privox").
+privox = { package = "synesis-privacy", path = "crates/synesis-privacy" }
 
 [profile.release]
 opt-level = 3

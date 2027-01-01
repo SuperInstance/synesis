@@ -2,8 +2,10 @@
 //!
 //! This module provides invite, guest sessions, and project handover functionality.
 
-pub mod r#types;
 pub mod client;
+pub mod r#types;
 
-pub use r#types::{CollaboratorRole, Invite, InviteRequest, GuestSession, Handover, HandoverRequest, HandoverState};
 pub use client::CollaboratorClient;
+pub use r#types::{
+    CollaboratorRole, GuestSession, Handover, HandoverRequest, HandoverState, Invite, InviteRequest,
+};

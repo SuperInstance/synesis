@@ -403,18 +403,16 @@ impl Downloader {
 
             // Update progress at configured interval to avoid callback spam
             let now = std::time::Instant::now();
-            if now.duration_since(last_progress).as_millis() >= PROGRESS_UPDATE_INTERVAL_MS as u128 {
+            if now.duration_since(last_progress).as_millis() >= PROGRESS_UPDATE_INTERVAL_MS as u128
+            {
                 let elapsed = now.duration_since(last_progress).as_secs_f64();
                 let bytes_since = downloaded - last_downloaded;
                 let speed = (bytes_since as f64 / elapsed) as u64;
 
-                let eta = total_size.map(|total| {
-                    if speed > 0 {
-                        (total - downloaded) / speed
-                    } else {
-                        0
-                    }
-                });
+                // checked_div keeps the previous behaviour (speed == 0 -> eta 0) while
+                // satisfying clippy::manual_checked_div under `-D warnings`.
+                let eta =
+                    total_size.map(|total| (total - downloaded).checked_div(speed).unwrap_or(0));
 
                 if let Some(cb) = &progress_callback {
                     cb(DownloadProgress {
